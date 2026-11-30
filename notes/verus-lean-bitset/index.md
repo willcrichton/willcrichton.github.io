@@ -25,6 +25,14 @@ author: Will Crichton
   body {
     font-family: "Linux Libertine", serif;
     /* font-variant-numeric: oldstyle-nums; */
+
+    @media only screen and (min-width: 768px) {
+      font-size: 16pt;
+    }
+
+    @media only screen and (min-width: 480px) {
+      font-size: 14pt;
+    }
   }
 
   p {
@@ -113,15 +121,7 @@ author: Will Crichton
 
   pre, code {
     font-size: 0.95em;
-  }
-
-  @media only screen and (min-width: 768px) {
-    font-size: 16pt;
-  }
-
-  @media only screen and (min-width: 480px) {
-    font-size: 14pt;
-  }
+  }  
 </style>
 
 
