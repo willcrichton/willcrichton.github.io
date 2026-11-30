@@ -90,7 +90,7 @@ author: Will Crichton
 
   code { white-space: nowrap; }
 
-  summary { text-align: right; font-size: 85%; }
+  summary { text-align: right; font-size: 90%; }
   summary p { display: inline; }
   details > div { padding-left: 4em; }
 
@@ -113,6 +113,14 @@ author: Will Crichton
 
   pre, code {
     font-size: 0.95em;
+  }
+
+  @media only screen and (min-width: 768px) {
+    font-size: 16pt;
+  }
+
+  @media only screen and (min-width: 480px) {
+    font-size: 14pt;
   }
 </style>
 
