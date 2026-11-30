@@ -1,0 +1,1 @@
+pandoc index.md -V lang=en --syntax-definition=lean.xml --syntax-definition=verus.xml --template wc -o index.html 
