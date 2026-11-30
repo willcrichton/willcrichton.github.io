@@ -78,7 +78,7 @@ I build systems like `,p.jsx(l.a,{href:"https://github.com/willcrichton/flowistr
 I develop theories like `,p.jsx(di,{id:"cah:wm-tracing",children:"working memory for programmers"}),", ",p.jsx(di,{id:"ck:profiling-learning",children:"psychometrics for programming language learning"}),", and ",p.jsxs(di,{id:"ck:document-calculus",children:["typed templating for ",p.jsx("span",{className:"nobr",children:"System F"})]}),`.
 I work on systems languages like `,p.jsx(di,{id:"sec-rust",children:"Rust"}),", proof assistants like ",p.jsx(di,{id:"sec-proofs",children:"Lean"}),", and ",p.jsx("abbr",{children:"UI"})," tools like ",p.jsx(di,{id:"sec-browser",children:"the browser"}),`.
 My Rust research has been used by over 100,000 developers to date. My research garden (below) explains my current interests in greater detail.`]}),`
-`,p.jsxs(l.p,{children:["Previously, I completed my PhD at Stanford, advised by ",p.jsx(l.a,{href:"https://amturing.acm.org/award_winners/hanrahan_4652251.cfm",children:"Pat Hanrahan"})," and ",p.jsx(l.a,{href:"https://graphics.stanford.edu/~maneesh/",children:"Maneesh Agrawala"}),". I did a postdoc at Brown, advised by ",p.jsx(l.a,{href:"https://cs.brown.edu/~sk/",children:"Shriram Krishnamurthi"}),". Since 2026, I am an ",p.jsx(l.a,{href:"https://www.amazon.science/scholars",children:"Amazon Scholar"}),"."]}),`
+`,p.jsxs(l.p,{children:["Aside from my professorship, I have been an ",p.jsx(l.a,{href:"https://www.amazon.science/scholars",children:"Amazon Scholar"})," since 2026. Previously, I completed my PhD at Stanford, advised by ",p.jsx(l.a,{href:"https://amturing.acm.org/award_winners/hanrahan_4652251.cfm",children:"Pat Hanrahan"})," and ",p.jsx(l.a,{href:"https://graphics.stanford.edu/~maneesh/",children:"Maneesh Agrawala"}),". I did a postdoc at Brown, advised by ",p.jsx(l.a,{href:"https://cs.brown.edu/~sk/",children:"Shriram Krishnamurthi"}),"."]}),`
 `,p.jsxs("div",{className:"callout",children:[p.jsxs(l.p,{children:[p.jsxs(l.strong,{children:["I am recruiting PhD students this cycle (",p.jsx("abbr",{children:"AY"})," 2026-27)."]})," If you are interested in joining my lab, take a look at the page below:"]}),p.jsxs(Nv,{contextId:"phd-apps",summary:p.jsx(Lv,{id:"phd-apps",children:"Information for PhD applicants"}),contextTitle:p.jsx(l.h3,{children:"Information for PhD applicants"}),children:[p.jsx(l.p,{children:"This year, I am particularly interested in the following candidates:"}),p.jsxs(l.ul,{children:[`
 `,p.jsxs(l.li,{children:[`
 `,p.jsxs(l.p,{children:["Someone with substantial experience in frontend web development (or other ",p.jsx("abbr",{children:"UI"})," toolkits), an interest in the psychology of reading, and an appreciation for extensible software architecture. I want to design ",p.jsx(l.a,{href:"https://willcrichton.net/notes/portable-epubs/",children:"reading systems"})," and ",p.jsx(l.a,{href:"https://nota-lang.org/",children:"document languages"})," which make augmented reading available to everyone, readers and authors alike."]}),`
@@ -525,7 +525,8 @@ and retrieve visual concepts on large visual datasets.}
   % doi = {https://doi.org/10.1145/3839519},
   artifact = {https://doi.org/10.5281/zenodo.21765917},
   eprint = {2608.20677},
-  archivePrefix = {arXiv}
+  archivePrefix = {arXiv},
+  hn = {https://news.ycombinator.com/item?id=49626718}
 }
 
 @misc{c*:rust-safety,
