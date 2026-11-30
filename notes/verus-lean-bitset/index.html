@@ -8,8 +8,8 @@
   <meta name="twitter:creator" content="@tonofcrates" />  
   <meta name="author" content="Will Crichton" />
   <meta name="dcterms.date" content="2026-11-30" />
-  <meta name="description" content="TODO" />
-  <meta property="og:description" content="TODO" />
+  <meta name="description" content="An in-depth case study on how to implement a verified bitset using Verus and Lean." />
+  <meta property="og:description" content="An in-depth case study on how to implement a verified bitset using Verus and Lean." />
   <meta property="og:title" content="Proof-Oriented Programming in Verus vs. Lean" />
   <title>Proof-Oriented Programming in Verus vs. Lean</title> 
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.4/dist/katex.min.css" />
@@ -495,7 +495,7 @@ figure, body > div {
 
   body {
     font-family: "Linux Libertine", serif;
-    font-variant-numeric: oldstyle-nums;
+    /* font-variant-numeric: oldstyle-nums; */
   }
 
   p {
@@ -581,6 +581,10 @@ figure, body > div {
   }
   div.sourceCode:has(> pre.verus) { --lang-icon: url(rust.svg); }
   div.sourceCode:has(> pre.lean) { --lang-icon: url(lean.svg); }
+
+  pre, code {
+    font-size: 0.95em;
+  }
 </style>
 <p>A lot of people are now interested in software verification, both
 because <abbr>AI</abbr> is finding many bugs, and because
