@@ -26,12 +26,12 @@ author: Will Crichton
     font-family: "Linux Libertine", serif;
     /* font-variant-numeric: oldstyle-nums; */
 
-    @media only screen and (min-width: 768px) {
-      font-size: 16pt;
-    }
-
     @media only screen and (min-width: 480px) {
       font-size: 14pt;
+    }
+
+    @media only screen and (min-width: 768px) {
+      font-size: 16pt;
     }
   }
 
