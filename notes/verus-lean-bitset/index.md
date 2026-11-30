@@ -6,6 +6,8 @@ author: Will Crichton
 ---
 
 <style>
+  @import url('https://fonts.googleapis.com/css2?family=Inconsolata:wght@200..900&display=swap');
+  
   @font-face {
     font-family: "Linux Libertine";
     src: url("/assets/fonts/LinLibertine_R.woff2");
