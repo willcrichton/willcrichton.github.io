@@ -1,6 +1,6 @@
 ---
 title: Proof-Oriented Programming in Verus vs. Lean
-description: TODO
+description: An in-depth case study on how to implement a verified bitset using Verus and Lean.
 date: November 30, 2026
 author: Will Crichton
 ---
@@ -24,7 +24,7 @@ author: Will Crichton
 
   body {
     font-family: "Linux Libertine", serif;
-    font-variant-numeric: oldstyle-nums;
+    /* font-variant-numeric: oldstyle-nums; */
   }
 
   p {
@@ -110,7 +110,13 @@ author: Will Crichton
   }
   div.sourceCode:has(> pre.verus) { --lang-icon: url(rust.svg); }
   div.sourceCode:has(> pre.lean) { --lang-icon: url(lean.svg); }
+
+  pre, code {
+    font-size: 0.95em;
+  }
 </style>
+
+
 
 A lot of people are now interested in software verification, both because <abbr>AI</abbr> is finding many bugs, and because <abbr>AI</abbr> is lowering the barrier to entry to formal methods. I believe the future of verification is *proof-oriented programming*, a term I take from [F*].
 A core element of proof-oriented programming is that a system's implementation and specification live in one place, unified into the same or similar-looking language. As of November 2026, there are two proof-oriented programming languages that seem poised to catch on: [Verus] and [Lean]. This post describes a small case study which illustrates the contrasts between the two approaches.
