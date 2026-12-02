@@ -571,7 +571,7 @@ figure, body > div {
 
   code { white-space: nowrap; }
 
-  summary { text-align: right; font-size: 90%; }
+  summary { text-align: right; font-size: 90%; cursor: pointer; }
   summary p { display: inline; }
   details > div { padding-left: 4em; }
 
@@ -602,10 +602,9 @@ because <abbr>AI</abbr> is finding many bugs, and because
 believe the future of verification is <em>proof-oriented
 programming</em>, a term I take from <a
 href="https://fstar-lang.org/">F*</a>. A core element of proof-oriented
-programming is that a system’s implementation and specification live in
-one place, unified into the same or similar-looking language. As of
-November 2026, there are two proof-oriented programming languages that
-seem poised to catch on: <a
+programming is that a system’s specification can be proven directly
+about its implementation. As of November 2026, there are two
+proof-oriented programming languages that seem poised to catch on: <a
 href="https://github.com/verus-lang/verus/">Verus</a> and <a
 href="https://lean-lang.org/">Lean</a>. This post describes a small case
 study which illustrates the contrasts between the two approaches.</p>
@@ -651,7 +650,8 @@ generate the proof terms.</p>
 elements in the set. The bitset contains an array of fixed-size
 integers, for simplicity always 64-bit. This array needs
 <code>⌈domain / 64⌉</code> words. We’ll look at the Verus definition on
-the left, and the Lean definition on the right.</p>
+the left, and the Lean definition on the right (or top / bottom on
+mobile).</p>
 <div class="sbs">
 <div class="sourceCode" id="cb1"><pre
 class="sourceCode verus"><code class="sourceCode verus"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">struct</span> Bitset <span class="op">{</span></span>
@@ -661,26 +661,25 @@ class="sourceCode verus"><code class="sourceCode verus"><span id="cb1-1"><a href
 <span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="kw">impl</span> Bitset <span class="op">{</span></span>
 <span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">#[</span><span class="pp">vstd::contrib::</span>auto_spec<span class="at">]</span></span>
-<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>  <span class="kw">fn</span> num_words(domain<span class="op">:</span> <span class="dt">usize</span>) <span class="op">-&gt;</span> <span class="dt">usize</span> <span class="op">{</span></span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    domain <span class="op">/</span> <span class="dv">64</span> <span class="op">+</span></span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> domain <span class="op">%</span> <span class="dv">64</span> <span class="op">!=</span> <span class="dv">0</span> <span class="op">{</span> <span class="dv">1</span> <span class="op">}</span> <span class="cf">else</span> <span class="op">{</span> <span class="dv">0</span> <span class="op">}</span></span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>  <span class="op">}</span></span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>  <span class="kw">fn</span> num_words(d<span class="op">:</span> <span class="dt">usize</span>) <span class="op">-&gt;</span> <span class="dt">usize</span> <span class="op">{</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    d <span class="op">/</span> <span class="dv">64</span> <span class="op">+</span> <span class="cf">if</span> d <span class="op">%</span> <span class="dv">64</span> <span class="op">!=</span> <span class="dv">0</span> <span class="op">{</span> <span class="dv">1</span> <span class="op">}</span> <span class="cf">else</span> <span class="op">{</span> <span class="dv">0</span> <span class="op">}</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>  <span class="op">}</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
 <div class="sourceCode" id="cb2"><pre
-class="sourceCode lean"><code class="sourceCode lean"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kw">abbrev</span><span class="fu"> numWords </span>(w : Nat) :=</span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>  (w + <span class="dv">63</span>) / <span class="dv">64</span></span>
+class="sourceCode lean"><code class="sourceCode lean"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kw">abbrev</span><span class="fu"> Bitset.numWords </span>(d : Nat) : Nat :=</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>  (d + <span class="dv">63</span>) / <span class="dv">64</span></span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="kw">structure</span><span class="fu"> Bitset </span>(w : Nat) <span class="kw">where</span></span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>  words : Vector UInt64 (numWords w)</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="kw">structure</span><span class="fu"> Bitset </span>(d : Nat) <span class="kw">where</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>  words : Vector UInt64 (Bitset.numWords d)</span>
 <span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>  <span class="co">-- ...</span></span></code></pre></div>
 </div>
 <p>One difference is that the domain is encoded as a field in Rust and
 as a type parameter in Lean. The type parameter encoding seems like the
 most proof-oriented design, because the field <code>words</code> carries
-its length <code>numWords w</code> in its type (i.e., it is
+its length <code>numWords d</code> in its type (i.e., it is
 <em>intrinsically</em> verified). But the field encoding is idiomatic
 for Rust, and a type parameter would not work as expected — a type such
-as <code>[u64; num_words(w)]</code> is currently unstable in Rust and
+as <code>[u64; num_words(d)]</code> is currently unstable in Rust and
 unsupported in Verus (we thus must use <em>extrinsic</em>
 verification).</p>
 <p>Another difference is that the Rust <code>words</code> array contains
@@ -692,8 +691,8 @@ than Lean in two ways. First is <code>auto_spec</code>, which we will
 discuss shortly. Second is the idiosyncratic implementation of ceiling
 division. In Rust, the domain is a <code>usize</code>, meaning it can
 overflow (which Verus categorically prevents). The expression
-<code>(domain + 63) / 64</code> overflows for
-<code>domain &gt; usize::MAX - 63</code>. This is not an issue in Lean
+<code>(d + 63) / 64</code> overflows for
+<code>d &gt; usize::MAX - 63</code>. This is not an issue in Lean
 because most arithmetic happens on natural numbers (<code>Nat</code>)
 which have unbounded size.</p>
 <details>
@@ -728,29 +727,30 @@ class="sourceCode verus"><code class="sourceCode verus"><span id="cb3-1"><a href
 <span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>  <span class="kw">spec</span> <span class="kw">fn</span> wf_padding(<span class="kw">self</span>) <span class="op">-&gt;</span> <span class="dt">bool</span> <span class="op">{</span></span>
 <span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">forall</span> <span class="op">|</span>idx<span class="op">:</span> <span class="dt">int</span><span class="op">,</span> bit<span class="op">:</span> <span class="dt">usize</span><span class="op">|</span></span>
 <span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>      <span class="dv">0</span> <span class="op">&lt;=</span> idx <span class="op">&lt;</span> <span class="kw">self</span><span class="op">.</span>words<span class="op">.</span>len() <span class="op">&amp;&amp;</span> bit <span class="op">&lt;</span> <span class="dv">64</span></span>
-<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>      <span class="op">&amp;&amp;</span> <span class="kw">self</span><span class="op">.</span>domain <span class="op">&lt;=</span> <span class="dv">64</span> <span class="op">*</span> idx <span class="op">+</span> bit</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>      <span class="op">&amp;&amp;</span> <span class="kw">self</span><span class="op">.</span>domain() <span class="op">&lt;=</span> <span class="dv">64</span> <span class="op">*</span> idx <span class="op">+</span> bit</span>
 <span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>      <span class="op">==&gt;</span> <span class="op">!</span><span class="at">#[</span><span class="kw">trigger</span><span class="at">]</span></span>
 <span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>        test_bit(<span class="kw">self</span><span class="op">.</span>words[idx]<span class="op">,</span> bit)</span>
 <span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>  <span class="op">}</span></span>
 <span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
 <div class="sourceCode" id="cb4"><pre
-class="sourceCode lean"><code class="sourceCode lean"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kw">abbrev</span><span class="fu"> wf </span>{w : Nat}</span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>  (words : Vector UInt64 (numWords w)) : <span class="dt">Prop</span> :=</span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>  ∀ (idx : Fin (numWords w)) (bit : Fin <span class="dv">64</span>),</span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>  w ≤ <span class="dv">64</span> * idx + bit →</span>
+class="sourceCode lean"><code class="sourceCode lean"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kw">abbrev</span><span class="fu"> Bitset.WF </span>{d : Nat}</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>  (words : Vector UInt64 (Bitset.numWords d)) : <span class="dt">Prop</span> :=</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>  ∀ (idx : Fin (Bitset.numWords d)) (bit : Fin <span class="dv">64</span>),</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>  d ≤ <span class="dv">64</span> * idx + bit →</span>
 <span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>  words[idx].testBit (.ofNat bit) = <span class="cn">false</span></span>
 <span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="kw">structure</span><span class="fu"> Bitset </span>(w : Nat) <span class="kw">where</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="kw">structure</span><span class="fu"> Bitset </span>(d : Nat) <span class="kw">where</span></span>
 <span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>  <span class="co">-- ...</span></span>
-<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>  hwf : wf words</span></code></pre></div>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>  wf : Bitset.WF words</span></code></pre></div>
 </div>
 <p>Lean has the length invariant encoded already, so it only needs the
-padding invariant. You can read <code>wf</code> as: “for all words and
+padding invariant. You can read <code>WF</code> as: “for all words and
 for all bits, if the number corresponding to the word/bit is outside the
 domain, then its bit should be 0” (represented as a helper function
-<code>testBit</code> which is false). We then attach <code>wf</code> to
-<code>Bitset</code> by making it a field <code>hwf : wf words</code>.
-Thus the data structure always carries its proof of well-formedness.</p>
+<code>testBit</code>). We then attach <code>WF</code> to
+<code>Bitset</code> by making it a field
+<code>wf : Bitset.WF words</code>. Thus the data structure always
+carries its proof of well-formedness.</p>
 <p>Rust needs both invariants encoded in <code>wf</code>. The first one
 is straightforward, that the number of words is correct. The
 <code>wf_padding</code> invariant shows how Verus properties can be more
@@ -800,14 +800,14 @@ class="sourceCode verus"><code class="sourceCode verus"><span id="cb5-1"><a href
 <div class="sourceCode" id="cb6"><pre
 class="sourceCode lean"><code class="sourceCode lean"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> Bitset</span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="at">@[grind]</span> <span class="kw">def</span><span class="fu"> coords </span>(n : Fin w)</span>
-<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>  : Fin (numWords w) × UInt64 :=</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="at">@[grind]</span> </span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span><span class="fu"> coords </span>(n : Fin d) : Fin (numWords d) × UInt64 :=</span>
 <span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>  (⟨n / <span class="dv">64</span>, <span class="kw">by</span> <span class="kw">grind</span>⟩, UInt64.ofNat (n % <span class="dv">64</span>))</span>
 <span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span><span class="fu"> contains </span>(this : Bitset w) (n : Fin w) : Bool :=</span>
-<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>  <span class="kw">let</span> c := coords n</span>
-<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>  <span class="kw">let</span> word := this.words[c.fst]</span>
-<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>  word.testBit c.snd</span></code></pre></div>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span><span class="fu"> contains </span>(s : Bitset d) (n : Fin d) : Bool :=</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>  <span class="kw">let</span> (idx, bit) := coords n</span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>  <span class="kw">let</span> word := s.words[idx]</span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>  word.testBit bit</span></code></pre></div>
 </div>
 <p>The Rust code here is largely idiomatic with two Verus additions.
 First, we would like to use functions such as <code>coords</code> and
@@ -820,35 +820,26 @@ certain conditions, and I can’t find good documentation for
 <code>contains</code> has a <code>requires</code> clause indicating the
 preconditions that the bitset is well-formed (recall the previous
 section) and that <code>n</code> is within the domain.</p>
-<p>The Lean code is both simpler and more complex. The word index
-produced by <code>coords</code> is of type
-<code>Fin (numWords w)</code>, which requires us to prove that
-<code>n / 64 &lt; numWords w</code>. Thankfully the <a
+<p>The Lean code is simpler but with its own idiosyncracies. The word
+index produced by <code>coords</code> is of type
+<code>Fin (numWords d)</code>, which requires us to prove that
+<code>n / 64 &lt; numWords d</code>. Thankfully the <a
 href="https://lean-lang.org/doc/reference/latest/The--grind--tactic/#grind-tactic"><code>grind</code></a>
 tactic can easily dispatch this proof. Note that the
 <code>@[grind]</code> annotation on <code>coords</code> makes the
 definition of <code>coords</code> transparent to the <code>grind</code>
-tactic, similar to the concept of an <code>open</code> spec in
+tactic, similar to the concept of an <code>broadcast</code> spec in
 Verus.</p>
-<p>The two preconditions are already captured by the <code>hwf</code>
+<p>The two preconditions are already captured by the <code>wf</code>
 field on <code>Bitset</code> and the type of <code>n</code> as
-<code>Fin w</code>. However, one detail is odd: we have to do
-<code>let c := coords n</code> and then project out <code>c.fst</code>
-and <code>c.snd</code> rather than pattern-matching. This is because
-pattern matching in Lean can lose provenance at proof time. If we wrote
-<code>let (idx, bit) := coords n</code> and then tried to reason about
-<code>this.words[idx]</code>, Lean would complain “all I know about
-<code>idx</code> is that it’s of type <code>Fin (numWords w)</code>!”
-That is, Lean would forget that <code>idx = n / 64</code>, which is
-essential for our proofs. I don’t really understand why this limitation
-exists, but it makes our Lean code decidedly uglier.</p>
-<p>Another notable detail is that in Lean, because
-<code>this.words</code> is indexed by a <code>Fin</code> (i.e., a proof
+<code>Fin d</code>. Another notable detail is that in Lean, because
+<code>s.words</code> is indexed by a <code>Fin</code> (i.e., a proof
 that the index is in-bounds), indexing does not incur a bounds-check. In
 Rust, while Verus does ensure that the bounds-check never panics, Verus
 does not change the underlying Rust semantics. To actually eliminate the
 runtime bounds-check, you have to write (provably safe)
 <code>unsafe</code> code like this:</p>
+<!-- However, one detail is odd: we have to do `let c := coords n` and then project out `c.fst` and `c.snd` rather than pattern-matching. This is because pattern matching in Lean can lose provenance at proof time. If we wrote `let (idx, bit) := coords n` and then tried to reason about `this.words[idx]`, Lean would complain "all I know about `idx` is that it's of type `Fin (numWords d)`!" That is, Lean would forget that `idx = n / 64`, which is essential for our proofs. I don't really understand why this limitation exists, but it makes our Lean code decidedly uglier. -->
 <div class="sourceCode" id="cb7"><pre
 class="sourceCode verus"><code class="sourceCode verus"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kw">impl</span> Bitset <span class="op">{</span></span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>  <span class="kw">pub</span> <span class="kw">fn</span> contains_fast(<span class="op">&amp;</span><span class="kw">self</span><span class="op">,</span> n<span class="op">:</span> <span class="dt">usize</span>) <span class="op">-&gt;</span> <span class="dt">bool</span></span>
@@ -876,21 +867,21 @@ class="sourceCode verus"><code class="sourceCode verus"><span id="cb8-1"><a href
 <span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>  <span class="op">}</span></span>
 <span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
 <div class="sourceCode" id="cb9"><pre
-class="sourceCode lean"><code class="sourceCode lean"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span><span class="fu"> toFinset </span>(this : Bitset w) : Finset (Fin w) :=</span>
-<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>  Finset.univ.filter (this.contains ·)</span>
+class="sourceCode lean"><code class="sourceCode lean"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span><span class="fu"> toFinset </span>(s : Bitset d) : Finset (Fin d) :=</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>  Finset.univ.filter (s.contains ·)</span>
 <span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="at">@[simp]</span></span>
-<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="kw">theorem</span><span class="fu"> mem_toFinset </span>{s : Bitset w} {n : Fin w}</span>
-<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>  : n ∈ s.toFinset ↔ s.contains n := <span class="kw">by</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="kw">theorem</span><span class="fu"> mem_toFinset </span>{s : Bitset d} {n : Fin d} : </span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>    n ∈ s.toFinset ↔ s.contains n := <span class="kw">by</span> </span>
 <span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>  <span class="kw">simp</span> [toFinset]</span></code></pre></div>
 </div>
 <p>Lean’s Mathlib provides a data structure of finite sets called <a
 href="https://leanprover-community.github.io/mathlib4_docs/Mathlib/Data/Finset/Basic.html"><code>Finset</code></a>,
-so we model the bitset as a <code>Finset (Fin w)</code>, or a finite set
-of the numbers up to <code>w</code>. We construct this with
+so we model the bitset as a <code>Finset (Fin d)</code>, or a finite set
+of the numbers up to <code>d</code>. We construct this with
 <code>Finset.univ</code> (the set of all values in the type
-<code>Fin w</code>), and filter it to those numbers contained in
-<code>this</code>. Additionally, we provide a theorem which relates
+<code>Fin d</code>), and filter it to those numbers contained in
+<code>s</code>. Additionally, we provide a theorem which relates
 <code>Bitset.contains</code> to the membership operator on
 <code>Finset</code> and add it to the <code>simp</code> tactic
 (comparable to <code>grind</code>, but with different search
@@ -899,13 +890,13 @@ remaining theorems which connect <code>Bitset</code> to
 <code>Finset</code> relatively compact.</p>
 <details>
 <summary>
-<em>Why do we need to write</em> <code>(this.contains ·)</code>
-<em>instead of just</em> <code>this.contains</code>?
+<em>Why do we need to write</em> <code>(s.contains ·)</code> <em>instead
+of just</em> <code>s.contains</code>?
 </summary>
 <div>
 <p>The eagle-eyed functional programmer may notice an unnecessary
-eta-expansion where <code>(this.contains ·)</code> is shorthand for
-<code>fun x =&gt; this.contains x</code>. We have to do this because
+eta-expansion where <code>(s.contains ·)</code> is shorthand for
+<code>fun x =&gt; s.contains x</code>. We have to do this because
 <code>Finset.filter</code> expects a function which returns a
 <code>Prop</code> (a proposition, <code>True</code> or
 <code>False</code>, potentially undecidable), but <code>contains</code>
@@ -967,9 +958,9 @@ class="sourceCode lean"><code class="sourceCode lean"><span id="cb11-1"><a href=
 <span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="at">@[simp, grind =]</span></span>
 <span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="kw">theorem</span><span class="fu"> testBit_or </span>(a b j : UInt64) :</span>
-<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>  (a ||| b).testBit j =</span>
-<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>  (a.testBit j || b.testBit j)</span>
-<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>  := <span class="kw">by</span> <span class="kw">simp</span> [testBit]; <span class="kw">bv_decide</span></span></code></pre></div>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>    (a ||| b).testBit j =</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>    (a.testBit j || b.testBit j) := <span class="kw">by</span> </span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>  <span class="kw">simp</span> [testBit, bne]; <span class="kw">bv_decide</span></span></code></pre></div>
 </div>
 <p>This theorem states that bitwise-<abbr>OR</abbr> is equivalent to
 logical-<abbr>OR</abbr> with respect to <code>testBit</code>. The
@@ -989,42 +980,42 @@ which constructs an empty bitset.</p>
 <div class="sbs">
 <div class="sourceCode" id="cb12"><pre
 class="sourceCode verus"><code class="sourceCode verus"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kw">impl</span> Bitset <span class="op">{</span></span>
-<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>  <span class="kw">pub</span> <span class="kw">fn</span> empty(domain<span class="op">:</span> <span class="dt">usize</span>) <span class="op">-&gt;</span> (set<span class="op">:</span> <span class="dt">Self</span>)</span>
-<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>    <span class="an">ensures</span> set<span class="op">.</span>wf()<span class="op">,</span> set<span class="op">@</span> <span class="op">==</span> <span class="pp">Set::</span>empty()<span class="op">,</span></span>
-<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>      set<span class="op">.</span>domain() <span class="op">==</span> domain</span>
-<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>  <span class="op">{</span></span>
-<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>    <span class="kw">let</span> words <span class="op">=</span> <span class="pp">vec!</span>[<span class="dv">0u64</span><span class="op">;</span> <span class="pp">Self::</span>num_words(domain)]<span class="op">;</span></span>
-<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>    Bitset <span class="op">{</span> domain<span class="op">,</span> words <span class="op">}</span></span>
-<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>  <span class="op">}</span></span>
-<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>  <span class="kw">pub</span> <span class="kw">fn</span> empty(d<span class="op">:</span> <span class="dt">usize</span>) <span class="op">-&gt;</span> (set<span class="op">:</span> <span class="dt">Self</span>)</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>    <span class="an">ensures</span> set<span class="op">.</span>wf()<span class="op">,</span> </span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>      set<span class="op">@</span> <span class="op">==</span> <span class="pp">Set::</span>empty()<span class="op">,</span></span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>      set<span class="op">.</span>domain() <span class="op">==</span> d</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>  <span class="op">{</span></span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>    <span class="kw">let</span> words <span class="op">=</span> <span class="pp">vec!</span>[<span class="dv">0u64</span><span class="op">;</span> <span class="pp">Self::</span>num_words(d)]<span class="op">;</span></span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>    Bitset <span class="op">{</span> domain<span class="op">:</span> d<span class="op">,</span> words <span class="op">}</span></span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>  <span class="op">}</span></span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
 <div class="sourceCode" id="cb13"><pre
 class="sourceCode lean"><code class="sourceCode lean"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kw">namespace</span> Bitset</span>
 <span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span><span class="fu"> empty </span>(w : Nat) : Bitset w := {</span>
-<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>  words := Vector.replicate (numWords w) <span class="dv">0</span>,</span>
-<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>  hwf := <span class="kw">by</span> <span class="kw">simp</span> [wf, UInt64.testBit]</span>
-<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a><span class="kw">theorem</span><span class="fu"> toFinset_empty </span>(w : Nat)</span>
-<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a>  : (Bitset.empty w).toFinset = ∅ := <span class="kw">by</span></span>
-<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a>  <span class="kw">ext</span> k; <span class="kw">simp</span> [empty, contains, UInt64.testBit]</span></code></pre></div>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span><span class="fu"> empty </span>(d : Nat) : Bitset d <span class="kw">where</span></span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>  words := Vector.replicate (numWords d) <span class="dv">0</span></span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>  wf := <span class="kw">by</span> <span class="kw">simp</span> [WF, UInt64.testBit]</span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a><span class="kw">theorem</span><span class="fu"> toFinset_empty </span>(d : Nat) : </span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a>    (empty d).toFinset = ∅ := <span class="kw">by</span> </span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a>  <span class="kw">ext</span>; <span class="kw">simp</span> [empty, contains, UInt64.testBit]</span></code></pre></div>
 </div>
 <p>In both Rust and Lean, we build a vector of length
 <code>num_words</code>. We also ensure the resulting set is well-formed,
-either by providing the proof <code>hwf := ...</code> or by
+either by providing the proof <code>wf := ...</code> or by
 <code>ensures set.wf()</code>. To declare that the resulting set is the
 empty set, we assert that it is equal to the empty abstract set, either
 <code>Set::empty()</code> in Verus or <code>Finset.empty</code> (∅) in
 Lean.</p>
 <p>Notably in Verus, we also declare that
-<code>set.domain() == domain</code>. This is because Verus only reasons
+<code>set.domain() == d</code>. This is because Verus only reasons
 modularly about executable code such as <code>empty</code>, meaning
 proofs about code using <code>empty</code> cannot look into its
 implementation. This equality predicate is necessary for library clients
 to write code such as <code>Bitset::empty(10).contains(9)</code>, since
-they need to know that <code>domain == 10</code> to know that
-<code>9</code> is within the domain. In Lean, the domain is already in
-the bitset type, so this is not necessary.</p>
+they need to know that <code>d == 10</code> to know that <code>9</code>
+is within the domain. In Lean, the domain is already in the bitset’s
+type, so this is not necessary.</p>
 <h1 id="set-insertion">Set insertion</h1>
 <p>Next, we see how to insert an element into the set. This follows a
 familiar pattern from the previous function, except now it involves
@@ -1047,27 +1038,34 @@ class="sourceCode verus"><code class="sourceCode verus"><span id="cb14-1"><a hre
 <span id="cb14-14"><a href="#cb14-14" aria-hidden="true" tabindex="-1"></a>  <span class="op">}</span></span>
 <span id="cb14-15"><a href="#cb14-15" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
 <div class="sourceCode" id="cb15"><pre
-class="sourceCode lean"><code class="sourceCode lean"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span><span class="fu"> insert </span>(this : Bitset w) (n : Fin w)</span>
-<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>  : Bitset w :=</span>
-<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>  <span class="kw">let</span> c := coords n</span>
-<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>  <span class="kw">let</span> new_word := this.words[c.fst].setBit c.snd</span>
-<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>  <span class="kw">let</span> words := this.words.set c.fst new_word</span>
-<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>  { words, hwf := <span class="kw">by</span> <span class="kw">grind</span> [this.hwf]}</span>
-<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a><span class="kw">theorem</span><span class="fu"> toFinset_insert </span>(s : Bitset w) (n : Fin w)</span>
-<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a>  : (s.insert n).toFinset = insert n s.toFinset</span>
-<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a>  := <span class="kw">by</span> <span class="kw">ext</span>; <span class="kw">simp</span> [contains, Bitset.insert]; <span class="kw">grind</span></span></code></pre></div>
+class="sourceCode lean"><code class="sourceCode lean"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="at">protected</span> <span class="kw">def</span><span class="fu"> insert </span>(s : Bitset d) (n : Fin d) : Bitset d :=</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>  <span class="kw">let</span> (eq := _) (idx, bit) := coords n</span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>  <span class="kw">let</span> words := s.words.modify idx (·.setBit bit)</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>  { words, wf := <span class="kw">by</span> <span class="kw">grind</span> [s.wf] }</span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a><span class="kw">theorem</span><span class="fu"> toFinset_insert </span>(s : Bitset d) (n : Fin d) : </span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>    (s.insert n).toFinset = insert n s.toFinset := <span class="kw">by</span> </span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>  <span class="kw">ext</span>; <span class="kw">simp</span> [contains, Bitset.insert]; <span class="kw">grind</span></span></code></pre></div>
 </div>
 <p>The Lean implementation uses a purely-functional style. (We’ll see an
 imperative Lean style shortly.) Mutating the vector with
-<code>this.words.set</code> nominally produces a new vector, which we
+<code>s.words.modify</code> nominally produces a new vector, which we
 put into a new <code>Bitset</code>. However, if no other code holds a
 reference to <code>words</code>, then the <a
-href="https://lean-lang.org/doc/reference/latest/Basic-Types/Arrays/#Array___set"><code>Array.set</code></a>
+href="https://lean-lang.org/doc/api/Init/Data/Vector/Basic.html#Vector.modify"><code>Vector.modify</code></a>
 documentation says that the underlying storage is modified in-place. The
 theorem that <code>insert</code> is correct is still short and sweet:
 the insert on a <code>Bitset</code> behaves like insert on a
 <code>Finset</code>.</p>
+<p>One bizarre piece of Lean syntax is the <code>(eq := _)</code>
+annotation on the first let-binding. This annotation is needed because
+the <code>wf</code> proof is produced inside the definition of
+<code>insert</code> rather than outside. Specifically, let-bindings with
+pattern matching by default “forget” their provenance, so the
+<code>grind</code> tactic does not know that
+<code>idx = (coords n).1</code>. The <code>(eq := _)</code> annotation
+puts that fact into the function’s type context, enabling
+<code>grind</code> to succeed in proving well-formedness.</p>
 <p>In Verus, we use an idiomatic <code>&amp;mut self</code> reference.
 This requires us to show that the data structure is still valid after
 being changed, specifically we ensure <code>final(self).wf()</code> and
@@ -1076,10 +1074,6 @@ also ensure that <code>domain</code> has not changed. This uses the
 variable’s value at the beginning and end of the function. The theorem
 that <code>insert</code> is correct again looks like the one in Lean,
 but using <code>@</code> instead of <code>toFinset</code>.</p>
-<p>Like before, in Lean <code>insert</code> still annoyingly uses
-<code>c.fst</code> instead of <code>idx</code>. Additionally, in Verus
-<code>self.words[idx]</code> incurs a bounds-check at runtime unless we
-use the verified <code>unsafe</code> code.</p>
 <h1 id="subsetting">Subsetting</h1>
 <p>Thus far the proofs have been relatively trivial — one or two tactics
 in Lean, and fully automated in Verus. A more interesting example is
@@ -1088,53 +1082,51 @@ helper function <code>word_subset(a, b) = a &amp; !b == 0</code>.</p>
 <div class="sbs">
 <div class="sourceCode" id="cb16"><pre
 class="sourceCode verus"><code class="sourceCode verus"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="kw">impl</span> Bitset <span class="op">{</span></span>
-<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>  <span class="kw">pub</span> <span class="kw">fn</span> is_subset(<span class="op">&amp;</span><span class="kw">self</span><span class="op">,</span> other<span class="op">:</span> <span class="op">&amp;</span>Bitset)</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>  <span class="kw">pub</span> <span class="kw">fn</span> is_subset(<span class="op">&amp;</span><span class="kw">self</span><span class="op">,</span> t<span class="op">:</span> <span class="op">&amp;</span>Bitset)</span>
 <span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>    <span class="op">-&gt;</span> (result<span class="op">:</span> <span class="dt">bool</span>)</span>
-<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>    <span class="an">requires</span> <span class="kw">self</span><span class="op">.</span>wf()<span class="op">,</span> other<span class="op">.</span>wf()<span class="op">,</span></span>
-<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>      <span class="kw">self</span><span class="op">.</span>domain() <span class="op">==</span> other<span class="op">.</span>domain()</span>
-<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>    <span class="an">ensures</span> result <span class="op">==</span> <span class="kw">self</span><span class="op">@.</span>subset_of(other<span class="op">@</span>)</span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>    <span class="an">requires</span> <span class="kw">self</span><span class="op">.</span>wf()<span class="op">,</span> t<span class="op">.</span>wf()<span class="op">,</span></span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>      <span class="kw">self</span><span class="op">.</span>domain() <span class="op">==</span> t<span class="op">.</span>domain()</span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>    <span class="an">ensures</span> result <span class="op">==</span> <span class="kw">self</span><span class="op">@.</span>subset_of(t<span class="op">@</span>)</span>
 <span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a>  <span class="op">{</span></span>
-<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">proof</span> <span class="op">{</span> <span class="kw">self</span><span class="op">.</span>lemma_is_subset(<span class="op">*</span>other)<span class="op">;</span> <span class="op">}</span></span>
-<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a>    <span class="kw">self</span><span class="op">.</span>words<span class="op">.</span>iter()<span class="op">.</span>zip(<span class="op">&amp;</span>other<span class="op">.</span>words)<span class="op">.</span>all(</span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">proof</span> <span class="op">{</span> <span class="kw">self</span><span class="op">.</span>lemma_is_subset(<span class="op">*</span>t)<span class="op">;</span> <span class="op">}</span></span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a>    <span class="kw">self</span><span class="op">.</span>words<span class="op">.</span>iter()<span class="op">.</span>zip(<span class="op">&amp;</span>t<span class="op">.</span>words)<span class="op">.</span>all(</span>
 <span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a>      <span class="op">|</span>(a<span class="op">,</span> b)<span class="op">|</span> <span class="op">-&gt;</span> (r<span class="op">:</span> <span class="dt">bool</span>)</span>
 <span id="cb16-11"><a href="#cb16-11" aria-hidden="true" tabindex="-1"></a>        <span class="an">ensures</span> r <span class="op">==</span> word_subset(<span class="op">*</span>a<span class="op">,</span> <span class="op">*</span>b)</span>
 <span id="cb16-12"><a href="#cb16-12" aria-hidden="true" tabindex="-1"></a>      <span class="op">{</span> word_subset(<span class="op">*</span>a<span class="op">,</span> <span class="op">*</span>b) <span class="op">}</span>)</span>
 <span id="cb16-13"><a href="#cb16-13" aria-hidden="true" tabindex="-1"></a>  <span class="op">}</span></span>
 <span id="cb16-14"><a href="#cb16-14" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb16-15"><a href="#cb16-15" aria-hidden="true" tabindex="-1"></a>  <span class="kw">proof</span> <span class="kw">fn</span> lemma_is_subset(<span class="kw">self</span><span class="op">,</span> other<span class="op">:</span> Bitset)</span>
-<span id="cb16-16"><a href="#cb16-16" aria-hidden="true" tabindex="-1"></a>    <span class="an">requires</span> <span class="kw">self</span><span class="op">.</span>wf()<span class="op">,</span> other<span class="op">.</span>wf()<span class="op">,</span></span>
-<span id="cb16-17"><a href="#cb16-17" aria-hidden="true" tabindex="-1"></a>      <span class="kw">self</span><span class="op">.</span>domain() <span class="op">==</span> other<span class="op">.</span>domain()</span>
-<span id="cb16-18"><a href="#cb16-18" aria-hidden="true" tabindex="-1"></a>    <span class="an">ensures</span> <span class="kw">self</span><span class="op">@.</span>subset_of(other<span class="op">@</span>) <span class="op">&lt;==&gt;</span></span>
+<span id="cb16-15"><a href="#cb16-15" aria-hidden="true" tabindex="-1"></a>  <span class="kw">proof</span> <span class="kw">fn</span> lemma_is_subset(<span class="kw">self</span><span class="op">,</span> t<span class="op">:</span> Bitset)</span>
+<span id="cb16-16"><a href="#cb16-16" aria-hidden="true" tabindex="-1"></a>    <span class="an">requires</span> <span class="kw">self</span><span class="op">.</span>wf()<span class="op">,</span> t<span class="op">.</span>wf()<span class="op">,</span></span>
+<span id="cb16-17"><a href="#cb16-17" aria-hidden="true" tabindex="-1"></a>      <span class="kw">self</span><span class="op">.</span>domain() <span class="op">==</span> t<span class="op">.</span>domain()</span>
+<span id="cb16-18"><a href="#cb16-18" aria-hidden="true" tabindex="-1"></a>    <span class="an">ensures</span> <span class="kw">self</span><span class="op">@.</span>subset_of(t<span class="op">@</span>) <span class="op">&lt;==&gt;</span></span>
 <span id="cb16-19"><a href="#cb16-19" aria-hidden="true" tabindex="-1"></a>      <span class="cf">forall</span> <span class="op">|</span>i<span class="op">:</span> <span class="dt">int</span><span class="op">|</span> <span class="dv">0</span> <span class="op">&lt;=</span> i <span class="op">&lt;</span> <span class="kw">self</span><span class="op">.</span>words<span class="op">.</span>len()</span>
 <span id="cb16-20"><a href="#cb16-20" aria-hidden="true" tabindex="-1"></a>        <span class="op">==&gt;</span> word_subset(<span class="at">#[</span><span class="kw">trigger</span><span class="at">]</span> <span class="kw">self</span><span class="op">.</span>words[i]<span class="op">,</span></span>
-<span id="cb16-21"><a href="#cb16-21" aria-hidden="true" tabindex="-1"></a>          other<span class="op">.</span>words[i])</span>
+<span id="cb16-21"><a href="#cb16-21" aria-hidden="true" tabindex="-1"></a>          t<span class="op">.</span>words[i])</span>
 <span id="cb16-22"><a href="#cb16-22" aria-hidden="true" tabindex="-1"></a>  <span class="op">{</span></span>
-<span id="cb16-23"><a href="#cb16-23" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="kw">self</span><span class="op">@.</span>subset_of(other<span class="op">@</span>) <span class="op">{</span></span>
+<span id="cb16-23"><a href="#cb16-23" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="kw">self</span><span class="op">@.</span>subset_of(t<span class="op">@</span>) <span class="op">{</span></span>
 <span id="cb16-24"><a href="#cb16-24" aria-hidden="true" tabindex="-1"></a>      <span class="cf">assert</span> <span class="cf">forall</span> <span class="op">|</span>i<span class="op">:</span> <span class="dt">int</span><span class="op">,</span> bit<span class="op">:</span> <span class="dt">usize</span><span class="op">|</span></span>
 <span id="cb16-25"><a href="#cb16-25" aria-hidden="true" tabindex="-1"></a>        <span class="dv">0</span> <span class="op">&lt;=</span> i <span class="op">&lt;</span> <span class="kw">self</span><span class="op">.</span>words<span class="op">.</span>len()</span>
 <span id="cb16-26"><a href="#cb16-26" aria-hidden="true" tabindex="-1"></a>        <span class="op">&amp;&amp;</span> bit <span class="op">&lt;</span> <span class="dv">64</span></span>
 <span id="cb16-27"><a href="#cb16-27" aria-hidden="true" tabindex="-1"></a>        <span class="op">&amp;&amp;</span> <span class="at">#[</span><span class="kw">trigger</span><span class="at">]</span> test_bit(<span class="kw">self</span><span class="op">.</span>words[i]<span class="op">,</span> bit)</span>
-<span id="cb16-28"><a href="#cb16-28" aria-hidden="true" tabindex="-1"></a>        <span class="cf">implies</span> test_bit(other<span class="op">.</span>words[i]<span class="op">,</span> bit)</span>
+<span id="cb16-28"><a href="#cb16-28" aria-hidden="true" tabindex="-1"></a>        <span class="cf">implies</span> test_bit(t<span class="op">.</span>words[i]<span class="op">,</span> bit)</span>
 <span id="cb16-29"><a href="#cb16-29" aria-hidden="true" tabindex="-1"></a>        <span class="cf">by</span> <span class="op">{</span> <span class="cf">assert</span>(<span class="kw">self</span><span class="op">@.</span>contains(</span>
 <span id="cb16-30"><a href="#cb16-30" aria-hidden="true" tabindex="-1"></a>          (<span class="dv">64</span> <span class="op">*</span> i <span class="op">+</span> bit) <span class="kw">as</span> <span class="dt">nat</span>))<span class="op">;</span> <span class="op">}</span></span>
 <span id="cb16-31"><a href="#cb16-31" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
 <span id="cb16-32"><a href="#cb16-32" aria-hidden="true" tabindex="-1"></a>  <span class="op">}</span></span>
 <span id="cb16-33"><a href="#cb16-33" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
 <div class="sourceCode" id="cb17"><pre
-class="sourceCode lean"><code class="sourceCode lean"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span><span class="fu"> isSubset </span>(this other : Bitset w) : Bool :=</span>
-<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>  this.words.isEqv other.words UInt64.wordSubset</span>
+class="sourceCode lean"><code class="sourceCode lean"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span><span class="fu"> isSubset </span>(s t : Bitset d) : Bool :=</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>  s.words.isEqv t.words UInt64.wordSubset</span>
 <span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a><span class="kw">theorem</span><span class="fu"> toFinset_isSubset </span>(s1 s2 : Bitset w)</span>
-<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>  : s1.isSubset s2 ↔ s1.toFinset ⊆ s2.toFinset</span>
-<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>  := <span class="kw">by</span></span>
-<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>  <span class="kw">simp</span> [isSubset,</span>
-<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>    Vector.isEqv_iff_rel, Finset.subset_iff,</span>
-<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a>    UInt64.wordSubset_iff_testBit]</span>
-<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a>  <span class="kw">refine</span> ⟨<span class="kw">by</span> <span class="kw">grind</span> [contains],</span>
-<span id="cb17-11"><a href="#cb17-11" aria-hidden="true" tabindex="-1"></a>    <span class="kw">fun</span> h i hi j hj hb =&gt; ?_⟩</span>
-<span id="cb17-12"><a href="#cb17-12" aria-hidden="true" tabindex="-1"></a>  <span class="kw">have</span> := @h ⟨<span class="dv">64</span> * i + j,</span>
-<span id="cb17-13"><a href="#cb17-13" aria-hidden="true" tabindex="-1"></a>    <span class="kw">by</span> <span class="kw">grind</span> [s1.hwf ⟨i, hi⟩ ⟨j, hj⟩]⟩</span>
-<span id="cb17-14"><a href="#cb17-14" aria-hidden="true" tabindex="-1"></a>  <span class="kw">grind</span> [contains]</span></code></pre></div>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a><span class="kw">theorem</span><span class="fu"> toFinset_isSubset </span>(s t : Bitset d) : </span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>    s.isSubset t ↔ s.toFinset ⊆ t.toFinset := <span class="kw">by</span></span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>  <span class="kw">simp</span> [isSubset,</span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>    Vector.isEqv_iff_rel, Finset.subset_iff,</span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>    UInt64.wordSubset_iff_testBit, contains]</span>
+<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a>  <span class="kw">refine</span> ⟨<span class="kw">by</span> <span class="kw">grind</span>, <span class="kw">fun</span> h i hi j hj hb =&gt; ?_⟩</span>
+<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a>  <span class="kw">have</span> := @h ⟨<span class="dv">64</span> * i + j,</span>
+<span id="cb17-11"><a href="#cb17-11" aria-hidden="true" tabindex="-1"></a>    <span class="kw">by</span> <span class="kw">grind</span> [s.wf ⟨i, hi⟩ ⟨j, hj⟩]⟩</span>
+<span id="cb17-12"><a href="#cb17-12" aria-hidden="true" tabindex="-1"></a>  <span class="kw">grind</span></span></code></pre></div>
 </div>
 <p>In Rust, we idiomatically define <code>is_subset</code> using the
 <code>.iter().zip(..).all(..)</code> iterator sequence. The semantics of
@@ -1166,10 +1158,10 @@ generate the proof terms and supporting lemmas. I’ll speak more to this
 in the reflection at the end.</p>
 <h1 id="set-union">Set union</h1>
 <p>Finally, we conclude with the most ambitious method: unioning one
-bitset into another. Specifically, <code>union</code> will add all the
-elements from <code>other</code> to <code>self</code>, and it will
-return <code>true</code> if <code>self</code> changed in the process. We
-will now consider each language in turn.</p>
+bitset into another. Specifically, <code>union s t</code> will add all
+the elements from <code>t</code> to <code>s</code>, and it will return
+<code>true</code> if <code>s</code> changed in the process. We will now
+consider each language in turn.</p>
 <h2 id="union-in-verus">Union in Verus</h2>
 <p>In the Rust implementation, I picked a style I felt most idiomatic
 for non-Verus Rust: using <code>iter_mut().zip</code> to get mutable
@@ -1180,27 +1172,27 @@ in the loop body. But my goal is to write implementations that look
 beautiful, and then find the proofs that match.</p>
 <div class="sourceCode" id="cb18"><pre
 class="sourceCode verus"><code class="sourceCode verus"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kw">impl</span> Bitset <span class="op">{</span></span>
-<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>  <span class="kw">pub</span> <span class="kw">fn</span> union(<span class="op">&amp;</span><span class="kw">mut</span> <span class="kw">self</span><span class="op">,</span> other<span class="op">:</span> <span class="op">&amp;</span>Bitset) <span class="op">-&gt;</span> (changed<span class="op">:</span> <span class="dt">bool</span>)</span>
-<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>    <span class="an">requires</span> <span class="kw">self</span><span class="op">.</span>wf()<span class="op">,</span> other<span class="op">.</span>wf()<span class="op">,</span> <span class="kw">self</span><span class="op">.</span>domain() <span class="op">==</span> other<span class="op">.</span>domain()</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>  <span class="kw">pub</span> <span class="kw">fn</span> union(<span class="op">&amp;</span><span class="kw">mut</span> <span class="kw">self</span><span class="op">,</span> t<span class="op">:</span> <span class="op">&amp;</span>Bitset) <span class="op">-&gt;</span> (changed<span class="op">:</span> <span class="dt">bool</span>)</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>    <span class="an">requires</span> <span class="kw">self</span><span class="op">.</span>wf()<span class="op">,</span> t<span class="op">.</span>wf()<span class="op">,</span> <span class="kw">self</span><span class="op">.</span>domain() <span class="op">==</span> t<span class="op">.</span>domain()</span>
 <span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>    <span class="an">ensures</span> <span class="kw">final</span>(<span class="kw">self</span>)<span class="op">.</span>wf()<span class="op">,</span> <span class="kw">final</span>(<span class="kw">self</span>)<span class="op">.</span>domain() <span class="op">==</span> <span class="bu">old</span>(<span class="kw">self</span>)<span class="op">.</span>domain()<span class="op">,</span></span>
-<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>      <span class="kw">final</span>(<span class="kw">self</span>)<span class="op">@</span> <span class="op">==</span> <span class="bu">old</span>(<span class="kw">self</span>)<span class="op">@.</span><span class="kw">union</span>(other<span class="op">@</span>)<span class="op">,</span></span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>      <span class="kw">final</span>(<span class="kw">self</span>)<span class="op">@</span> <span class="op">==</span> <span class="bu">old</span>(<span class="kw">self</span>)<span class="op">@.</span><span class="kw">union</span>(t<span class="op">@</span>)<span class="op">,</span></span>
 <span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>      changed <span class="op">==</span> <span class="op">!</span>(<span class="kw">final</span>(<span class="kw">self</span>)<span class="op">@</span> <span class="op">=~=</span> <span class="bu">old</span>(<span class="kw">self</span>)<span class="op">@</span>)</span>
 <span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a>  <span class="op">{</span></span>
-<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">let</span> <span class="kw">ghost</span> old_words <span class="op">=</span> <span class="kw">self</span><span class="op">.</span>words<span class="op">@;</span></span>
+<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">let</span> <span class="kw">ghost</span> old_words <span class="op">=</span> <span class="bu">old</span>(<span class="kw">self</span>)<span class="op">.</span>words<span class="op">@;</span></span>
 <span id="cb18-9"><a href="#cb18-9" aria-hidden="true" tabindex="-1"></a>    <span class="kw">let</span> <span class="kw">ghost</span> new_words <span class="op">=</span> <span class="kw">final</span>(<span class="kw">self</span>)<span class="op">.</span>words<span class="op">@;</span></span>
-<span id="cb18-10"><a href="#cb18-10" aria-hidden="true" tabindex="-1"></a>    <span class="kw">proof</span> <span class="op">{</span> other<span class="op">.</span>lemma_is_subset(<span class="op">*</span><span class="kw">self</span>)<span class="op">;</span> <span class="op">}</span></span>
+<span id="cb18-10"><a href="#cb18-10" aria-hidden="true" tabindex="-1"></a>    <span class="kw">proof</span> <span class="op">{</span> t<span class="op">.</span>lemma_is_subset(<span class="op">*</span><span class="kw">self</span>)<span class="op">;</span> <span class="op">}</span></span>
 <span id="cb18-11"><a href="#cb18-11" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb18-12"><a href="#cb18-12" aria-hidden="true" tabindex="-1"></a>    <span class="kw">let</span> <span class="kw">mut</span> changed <span class="op">=</span> <span class="cn">false</span><span class="op">;</span></span>
 <span id="cb18-13"><a href="#cb18-13" aria-hidden="true" tabindex="-1"></a>    <span class="at">#[</span><span class="pp">verifier::</span>loop_isolation<span class="at">(</span><span class="cn">false</span><span class="at">)]</span></span>
-<span id="cb18-14"><a href="#cb18-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> (self_word<span class="op">,</span> other_word) <span class="kw">in</span> iter<span class="op">:</span> <span class="kw">self</span><span class="op">.</span>words<span class="op">.</span>iter_mut()<span class="op">.</span>zip(<span class="op">&amp;</span>other<span class="op">.</span>words)</span>
+<span id="cb18-14"><a href="#cb18-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> (s_word<span class="op">,</span> t_word) <span class="kw">in</span> iter<span class="op">:</span> <span class="kw">self</span><span class="op">.</span>words<span class="op">.</span>iter_mut()<span class="op">.</span>zip(<span class="op">&amp;</span>t<span class="op">.</span>words)</span>
 <span id="cb18-15"><a href="#cb18-15" aria-hidden="true" tabindex="-1"></a>      <span class="an">invariant</span> <span class="cf">forall</span> <span class="op">|</span>i<span class="op">:</span> <span class="dt">int</span><span class="op">|</span> <span class="dv">0</span> <span class="op">&lt;=</span> i <span class="op">&lt;</span> iter<span class="op">.</span>index() <span class="op">==&gt;</span></span>
-<span id="cb18-16"><a href="#cb18-16" aria-hidden="true" tabindex="-1"></a>          <span class="at">#[</span><span class="kw">trigger</span><span class="at">]</span> new_words[i] <span class="op">==</span> old_words[i] <span class="op">|</span> other<span class="op">.</span>words[i]<span class="op">,</span></span>
+<span id="cb18-16"><a href="#cb18-16" aria-hidden="true" tabindex="-1"></a>          <span class="at">#[</span><span class="kw">trigger</span><span class="at">]</span> new_words[i] <span class="op">==</span> old_words[i] <span class="op">|</span> t<span class="op">.</span>words[i]<span class="op">,</span></span>
 <span id="cb18-17"><a href="#cb18-17" aria-hidden="true" tabindex="-1"></a>        changed <span class="op">==</span> <span class="op">!</span><span class="cf">forall</span> <span class="op">|</span>i<span class="op">:</span> <span class="dt">int</span><span class="op">|</span> <span class="dv">0</span> <span class="op">&lt;=</span> i <span class="op">&lt;</span> iter<span class="op">.</span>index() <span class="op">==&gt;</span></span>
-<span id="cb18-18"><a href="#cb18-18" aria-hidden="true" tabindex="-1"></a>          word_subset(<span class="at">#[</span><span class="kw">trigger</span><span class="at">]</span> other<span class="op">.</span>words[i]<span class="op">,</span> old_words[i])<span class="op">,</span></span>
+<span id="cb18-18"><a href="#cb18-18" aria-hidden="true" tabindex="-1"></a>          word_subset(<span class="at">#[</span><span class="kw">trigger</span><span class="at">]</span> t<span class="op">.</span>words[i]<span class="op">,</span> old_words[i])<span class="op">,</span></span>
 <span id="cb18-19"><a href="#cb18-19" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
-<span id="cb18-20"><a href="#cb18-20" aria-hidden="true" tabindex="-1"></a>      <span class="kw">let</span> orig_word <span class="op">=</span> <span class="op">*</span>self_word<span class="op">;</span></span>
-<span id="cb18-21"><a href="#cb18-21" aria-hidden="true" tabindex="-1"></a>      <span class="op">*</span>self_word <span class="op">|=</span> <span class="op">*</span>other_word<span class="op">;</span></span>
-<span id="cb18-22"><a href="#cb18-22" aria-hidden="true" tabindex="-1"></a>      changed <span class="op">|=</span> <span class="op">*</span>self_word <span class="op">!=</span> orig_word<span class="op">;</span></span>
+<span id="cb18-20"><a href="#cb18-20" aria-hidden="true" tabindex="-1"></a>      <span class="kw">let</span> orig_word <span class="op">=</span> <span class="op">*</span>s_word<span class="op">;</span></span>
+<span id="cb18-21"><a href="#cb18-21" aria-hidden="true" tabindex="-1"></a>      <span class="op">*</span>s_word <span class="op">|=</span> <span class="op">*</span>t_word<span class="op">;</span></span>
+<span id="cb18-22"><a href="#cb18-22" aria-hidden="true" tabindex="-1"></a>      changed <span class="op">|=</span> <span class="op">*</span>s_word <span class="op">!=</span> orig_word<span class="op">;</span></span>
 <span id="cb18-23"><a href="#cb18-23" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
 <span id="cb18-24"><a href="#cb18-24" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb18-25"><a href="#cb18-25" aria-hidden="true" tabindex="-1"></a>    changed</span>
@@ -1213,11 +1205,10 @@ performs the bitwise-<abbr>OR</abbr> over all the words of
 loop requires an invariant to describe its behavior. The first invariant
 says “the function has mutated <code>self</code> for all <code>i</code>
 up to the current iteration”, and the second invariant says “changed
-reflects whether <code>other</code> is not a subset of
-<code>self</code>”. The <code>loop_isolation(false)</code> attribute
-allows the solver to reason about the loop in its context, so for
-example we do not need to write <code>final(self).wf()</code> as part of
-the invariant.</p>
+reflects whether <code>t</code> is not a subset of <code>self</code>”.
+The <code>loop_isolation(false)</code> attribute allows the solver to
+reason about the loop in its context, so for example we do not need to
+write <code>final(self).wf()</code> as part of the invariant.</p>
 <details>
 <summary>
 <em>Why does the specification of</em> <code>changed</code> <em>use</em>
@@ -1255,56 +1246,61 @@ library-driven</h3>
 <code>union</code> in Lean which uses Lean’s libraries looks like
 this:</p>
 <div class="sourceCode" id="cb19"><pre
-class="sourceCode lean"><code class="sourceCode lean"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span><span class="fu"> unionFunc </span>(this other : Bitset w) : Bitset w × Bool :=</span>
-<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>  <span class="kw">let</span> changed := !other.isSubset this</span>
-<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>  <span class="kw">let</span> words := this.words.mapFinIdx <span class="kw">fun</span> i word _ =&gt; word ||| other.words[i]</span>
-<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>  ({ words, hwf := <span class="kw">by</span> <span class="kw">grind</span> [this.hwf, other.hwf] }, changed)</span></code></pre></div>
+class="sourceCode lean"><code class="sourceCode lean"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span><span class="fu"> unionFunc </span>(s t : Bitset d) : Bitset d × Bool :=</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>  <span class="kw">let</span> Δ := !t.isSubset s</span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>  <span class="kw">let</span> words := s.words.mapFinIdx <span class="kw">fun</span> i word _ =&gt; word ||| t.words[i]</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>  ({ words, wf := <span class="kw">by</span> <span class="kw">grind</span> [s.wf, t.wf] }, Δ)</span></code></pre></div>
 <p>This uses <a
 href="https://lean-lang.org/doc/api/Init/Data/Vector/Basic.html#Vector.mapFinIdx"><code>Vector.mapFinIdx</code></a>
 to map over each word along with its index, bitwise-<abbr>OR</abbr>ing
-with <code>other</code>. The proof of well-formedness is
-straightforward. However, the <code>changed</code> implementation is
-less efficient than in Rust, because (a) <code>isSubset</code> requires
-three bit operations per word rather than one, and (b)
-<code>isSubset</code> requires a second pass over the data with all its
-attendant cache issues.</p>
+with <code>t</code>. The proof of well-formedness is straightforward.
+However, the <code>Δ</code> implementation is less efficient than in
+Rust, because (a) <code>isSubset</code> requires three bit operations
+per word rather than one, and (b) <code>isSubset</code> requires a
+second pass over the data with all its attendant cache issues.</p>
 <p>This simple implementation has a correspondingly simple proof of
 correctness:</p>
 <div class="sourceCode" id="cb20"><pre
-class="sourceCode lean"><code class="sourceCode lean"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="kw">theorem</span><span class="fu"> toFinset_unionFunc_words </span>(s1 s2 : Bitset w)</span>
-<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>  : (s1.unionFunc s2).<span class="fl">1.</span>toFinset = s1.toFinset ∪ s2.toFinset := <span class="kw">by</span></span>
-<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>  <span class="kw">ext</span> k; <span class="kw">simp</span> [contains, unionFunc]</span>
-<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a><span class="kw">theorem</span><span class="fu"> toFinset_unionFunc_changed </span>(s1 s2 : Bitset w)</span>
-<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>  : (s1.unionFunc s2).<span class="dv">2</span> ↔ (s1.unionFunc s2).<span class="fl">1.</span>toFinset ≠ s1.toFinset := <span class="kw">by</span></span>
-<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>  <span class="kw">rw</span> [toFinset_unionFunc_words]; <span class="kw">simp</span> [unionFunc, ← toFinset_isSubset]</span></code></pre></div>
+class="sourceCode lean"><code class="sourceCode lean"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="kw">theorem</span><span class="fu"> toFinset_unionFunc_words </span>(s t : Bitset d) :</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>    <span class="kw">let</span> (s&#39;, _) := s.unionFunc t</span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>    s&#39;.toFinset = s.toFinset ∪ t.toFinset := <span class="kw">by</span> </span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>  <span class="kw">ext</span>; <span class="kw">simp</span> [contains]</span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a><span class="kw">theorem</span><span class="fu"> toFinset_unionFunc_Δ </span>(s t : Bitset d) :</span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>    <span class="kw">let</span> (s&#39;, Δ) := s.unionFunc t</span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a>    Δ ↔ s&#39;.toFinset ≠ s.toFinset := <span class="kw">by</span></span>
+<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a>  <span class="kw">have</span> := toFinset_unionFunc_words s t</span>
+<span id="cb20-10"><a href="#cb20-10" aria-hidden="true" tabindex="-1"></a>  <span class="kw">simp_all</span> [unionFunc, ← toFinset_isSubset]</span></code></pre></div>
 <p>The first theorem says that <code>unionFunc</code> on bitsets
 implements union on <code>Finset</code>. The second theorem says that
-iff <code>changed</code> is true, then the unioned set is not equal to
-the original set.</p>
+iff <code>Δ</code> is true, then the unioned set is not equal to the
+original set.</p>
 <h3 id="imperative-union">Imperative union</h3>
 <p>Another possibility is to write an imperative-style implementation
 using Lean’s support for monads:</p>
 <div class="sourceCode" id="cb21"><pre
-class="sourceCode lean"><code class="sourceCode lean"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span><span class="fu"> unionImpWords </span>{n} (this other : Vector UInt64 n)</span>
-<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>  : Vector UInt64 n × Bool := Id.run <span class="cf">do</span></span>
-<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>  <span class="kw">let</span> <span class="kw">mut</span> this := this</span>
-<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>  <span class="kw">let</span> <span class="kw">mut</span> changed := <span class="cn">false</span></span>
-<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> h : i <span class="kw">in</span> [<span class="dv">0</span> : n], other_word <span class="kw">in</span> other <span class="cf">do</span></span>
-<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a>    <span class="kw">let</span> old_word := this[i]</span>
-<span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a>    <span class="kw">let</span> new_word := old_word ||| other_word</span>
-<span id="cb21-8"><a href="#cb21-8" aria-hidden="true" tabindex="-1"></a>    changed := changed || new_word != old_word</span>
-<span id="cb21-9"><a href="#cb21-9" aria-hidden="true" tabindex="-1"></a>    this := this.set i new_word</span>
-<span id="cb21-10"><a href="#cb21-10" aria-hidden="true" tabindex="-1"></a>  <span class="cf">return</span> (this, changed)</span>
-<span id="cb21-11"><a href="#cb21-11" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-12"><a href="#cb21-12" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span><span class="fu"> unionImp </span>(this other : Bitset w) : Bitset w × Bool :=</span>
-<span id="cb21-13"><a href="#cb21-13" aria-hidden="true" tabindex="-1"></a>  <span class="kw">let</span> r := unionImpWords this.words other.words</span>
-<span id="cb21-14"><a href="#cb21-14" aria-hidden="true" tabindex="-1"></a>  ({ words := r.<span class="dv">1</span>, hwf := <span class="kw">by</span> <span class="kw">grind</span> [unionImpWords_spec, this.hwf, other.hwf] }, r.<span class="dv">2</span>)</span></code></pre></div>
+class="sourceCode lean"><code class="sourceCode lean"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span><span class="fu"> unionImpWords </span>{n} (s t : Vector UInt64 n) : Vector UInt64 n × Bool := Id.run <span class="cf">do</span></span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>  <span class="kw">let</span> <span class="kw">mut</span> s&#39; := s</span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>  <span class="kw">let</span> <span class="kw">mut</span> Δ := <span class="cn">false</span></span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> h : i <span class="kw">in</span> [<span class="dv">0</span> : n], tw <span class="kw">in</span> t <span class="cf">do</span></span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">let</span> sw := s&#39;[i]</span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a>    <span class="kw">let</span> sw&#39; := sw ||| tw</span>
+<span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a>    Δ := Δ || sw&#39; != sw</span>
+<span id="cb21-8"><a href="#cb21-8" aria-hidden="true" tabindex="-1"></a>    s&#39; := s&#39;.set i sw&#39;</span>
+<span id="cb21-9"><a href="#cb21-9" aria-hidden="true" tabindex="-1"></a>  <span class="cf">return</span> (s&#39;, Δ)</span>
+<span id="cb21-10"><a href="#cb21-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-11"><a href="#cb21-11" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span><span class="fu"> unionImp </span>(s t : Bitset d) : Bitset d × Bool :=</span>
+<span id="cb21-12"><a href="#cb21-12" aria-hidden="true" tabindex="-1"></a>  <span class="kw">let</span> (eq := _) (words&#39;, Δ) := unionImpWords s.words t.words</span>
+<span id="cb21-13"><a href="#cb21-13" aria-hidden="true" tabindex="-1"></a>  <span class="kw">let</span> s&#39; := {</span>
+<span id="cb21-14"><a href="#cb21-14" aria-hidden="true" tabindex="-1"></a>    words := words&#39;,</span>
+<span id="cb21-15"><a href="#cb21-15" aria-hidden="true" tabindex="-1"></a>    wf := <span class="kw">by</span> <span class="kw">grind</span> [unionImpWords_spec, s.wf, t.wf]</span>
+<span id="cb21-16"><a href="#cb21-16" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb21-17"><a href="#cb21-17" aria-hidden="true" tabindex="-1"></a>  (s&#39;, Δ)</span></code></pre></div>
 <p>This code reads more like the Rust implementation. However, the inner
 loop needs to be factored into a separate <code>unionImpWords</code>
 helper function. The reason is that unlike <code>empty</code> and
 <code>insert</code>, here the proof of well-formedness
-(<code>hwf := by ...</code>) requires nontrivial reasoning. The proof is
+(<code>wf := by ...</code>) requires nontrivial reasoning. The proof is
 therefore dramatically simpler if we can write a lemma about
 <code>unionImpWords</code> and use that inside the proof of
 well-formedness as well as in the proof of functional correctness of
@@ -1316,10 +1312,10 @@ an invariant (e.g., <a
 href="https://leanprover-community.github.io/mathlib4_docs/Std/Data/DHashMap/Basic.html#Std.DHashMap"><code>Std.DHashMap</code></a>).</p>
 <p>I originally implemented <code>unionImpWords</code> with a subtle
 performance issue. If the for-loop iterates over both vectors like
-<code>old_word in this, other_word in other</code>, then both
-<code>this</code> and the for-loop’s iterator hold a reference to the
-same input data, which causes a copy rather than in-place update when
-<code>this.set</code> is called.</p>
+<code>sw in s, tw in t</code>, then both <code>s</code> and the
+for-loop’s iterator hold a reference to the same input data, which
+causes a copy rather than in-place update when <code>s.set</code> is
+called.</p>
 <p>The proof of correctness for <code>unionImp</code> involves using
 Lean’s <a
 href="https://lean-lang.org/doc/reference/latest/The--vcgen--tactic/"><code>vcgen</code></a>
@@ -1327,66 +1323,75 @@ tactic for verifying imperative code:</p>
 <div class="sourceCode" id="cb22"><pre
 class="sourceCode lean"><code class="sourceCode lean"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="kw">open</span> Std.WP <span class="kw">in</span></span>
 <span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a><span class="kw">set_option</span> experimental.vcgen <span class="cn">true</span> <span class="kw">in</span></span>
-<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a><span class="kw">theorem</span><span class="fu"> unionImpWords_spec </span>{n} (this other : Vector UInt64 n) :</span>
-<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>    (∀ j : Fin n, (unionImpWords this other).<span class="dv">1</span>[j] = this[j] ||| other[j])</span>
-<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>    ∧ (unionImpWords this other).<span class="dv">2</span> = !other.isEqv this UInt64.wordSubset := <span class="kw">by</span></span>
-<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>  <span class="kw">generalize</span> h : unionImpWords this other = r</span>
-<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a>  <span class="kw">apply</span> Id.of_run_eq_wp h</span>
-<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a>  <span class="kw">simp</span> <span class="kw">only</span> [Std.toStream, Std.Stream.next?, Std.Rii.Sliceable.mkSlice]</span>
-<span id="cb22-9"><a href="#cb22-9" aria-hidden="true" tabindex="-1"></a>  <span class="kw">vcgen</span> <span class="kw">invariants</span></span>
-<span id="cb22-10"><a href="#cb22-10" aria-hidden="true" tabindex="-1"></a>  · <span class="kw">fun</span> pref _ (ws, changed, s) =&gt;</span>
-<span id="cb22-11"><a href="#cb22-11" aria-hidden="true" tabindex="-1"></a>      (∀ j (_ : j &lt; n), ws[j] =</span>
-<span id="cb22-12"><a href="#cb22-12" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> j &lt; pref.length <span class="cf">then</span> this[j] ||| other[j] <span class="cf">else</span> this[j])</span>
-<span id="cb22-13"><a href="#cb22-13" aria-hidden="true" tabindex="-1"></a>      ∧ (changed ↔ ∃ j, ∃ (_ : j &lt; n),</span>
-<span id="cb22-14"><a href="#cb22-14" aria-hidden="true" tabindex="-1"></a>        j &lt; pref.length ∧ !(other[j].wordSubset this[j]))</span>
-<span id="cb22-15"><a href="#cb22-15" aria-hidden="true" tabindex="-1"></a>      ∧ s = other.toArray.toSubarray pref.length</span>
-<span id="cb22-16"><a href="#cb22-16" aria-hidden="true" tabindex="-1"></a>  <span class="kw">with</span> <span class="kw">finish</span> [Array.toSubarray, Vector.isEqv_iff_rel]</span></code></pre></div>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a><span class="kw">theorem</span><span class="fu"> unionImpWords_spec </span>{n} (s t : Vector UInt64 n) :</span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>    <span class="kw">let</span> (words&#39;, Δ) := unionImpWords s t</span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>    (∀ j : Fin n, words&#39;[j] = s[j] ||| t[j])</span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>    ∧ Δ = !t.isEqv s UInt64.wordSubset := <span class="kw">by</span></span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a>  <span class="kw">generalize</span> h : unionImpWords s t = r</span>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a>  <span class="kw">apply</span> Id.of_run_eq_wp h</span>
+<span id="cb22-9"><a href="#cb22-9" aria-hidden="true" tabindex="-1"></a>  <span class="kw">simp</span> <span class="kw">only</span> [Std.toStream, Std.Stream.next?, Std.Rii.Sliceable.mkSlice]</span>
+<span id="cb22-10"><a href="#cb22-10" aria-hidden="true" tabindex="-1"></a>  <span class="kw">vcgen</span> <span class="kw">invariants</span></span>
+<span id="cb22-11"><a href="#cb22-11" aria-hidden="true" tabindex="-1"></a>  · <span class="kw">fun</span> pref _ (ws, Δ, sub) =&gt;</span>
+<span id="cb22-12"><a href="#cb22-12" aria-hidden="true" tabindex="-1"></a>      (∀ j (_ : j &lt; n), ws[j] = <span class="cf">if</span> j &lt; pref.length <span class="cf">then</span> s[j] ||| t[j] <span class="cf">else</span> s[j])</span>
+<span id="cb22-13"><a href="#cb22-13" aria-hidden="true" tabindex="-1"></a>      ∧ (Δ ↔ ∃ j, ∃ (_ : j &lt; n), j &lt; pref.length ∧ !(t[j].wordSubset s[j]))</span>
+<span id="cb22-14"><a href="#cb22-14" aria-hidden="true" tabindex="-1"></a>      ∧ Subarray.array sub = t.toArray </span>
+<span id="cb22-15"><a href="#cb22-15" aria-hidden="true" tabindex="-1"></a>      ∧ Subarray.start sub = pref.length </span>
+<span id="cb22-16"><a href="#cb22-16" aria-hidden="true" tabindex="-1"></a>      ∧ Subarray.stop sub = n</span>
+<span id="cb22-17"><a href="#cb22-17" aria-hidden="true" tabindex="-1"></a>  <span class="kw">with</span> <span class="kw">finish</span> [Subarray.array, Subarray.start, Subarray.stop, Vector.isEqv_iff_rel]</span></code></pre></div>
 <p>This proof is tough to explain without a lot more context — I
 recommend reading Lean’s <a
 href="https://lean-lang.org/doc/tutorials/latest/vcgen/">guide to
 <code>vcgen</code></a>. Focus on the theorem statement which describes
 the high-level behavior of <code>unionImpWords</code>. First, the
 resulting words contain the bitwise-<abbr>OR</abbr> of the input words.
-Second, the <code>changed</code> boolean reflects whether the second set
-of words is not a subset of the first set (duplicating the
-implementation of <code>isSubset</code>, which could be factored into a
-helper).</p>
+Second, the <code>Δ</code> boolean reflects whether the second set of
+words is not a subset of the first set (duplicating the implementation
+of <code>isSubset</code>, which could be factored into a helper).</p>
 <p>The <code>unionImpWords_spec</code> theorem is used in the
 <code>unionImp</code> well-formedness proof, and it also supports the
 corresponding <code>toFinset_unionImp_words</code> and
-<code>toFinset_unionImp_changed</code> theorems which are otherwise the
-same, so I do not reproduce them here.</p>
+<code>toFinset_unionImp_Δ</code> theorems which are otherwise the same,
+so I do not reproduce them here.</p>
 <h3 id="functional-union-inductive">Functional union, inductive</h3>
 <p>An intermediate approach is to write in a functional-inductive style.
 This loses some of the conciseness of the functional-library style, but
 it has equivalent efficiency to the imperative style while requiring a
 much smaller proof:</p>
 <div class="sourceCode" id="cb23"><pre
-class="sourceCode lean"><code class="sourceCode lean"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span><span class="fu"> unionInd </span>(this other : Bitset w) (i := <span class="dv">0</span>) (changed := <span class="cn">false</span>) : Bitset w × Bool :=</span>
-<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> h : i &lt; numWords w <span class="cf">then</span></span>
-<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>    <span class="kw">let</span> old := this.words[i]</span>
-<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>    <span class="kw">let</span> new := old ||| other.words[i]</span>
-<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">let</span> this := {</span>
-<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a>      words := this.words.set i new,</span>
-<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a>      hwf := <span class="kw">by</span> <span class="kw">grind</span> [this.hwf, other.hwf]</span>
-<span id="cb23-8"><a href="#cb23-8" aria-hidden="true" tabindex="-1"></a>    }</span>
-<span id="cb23-9"><a href="#cb23-9" aria-hidden="true" tabindex="-1"></a>    unionInd this other (i + <span class="dv">1</span>) (changed || new != old)</span>
-<span id="cb23-10"><a href="#cb23-10" aria-hidden="true" tabindex="-1"></a>  <span class="cf">else</span> (this, changed)</span>
-<span id="cb23-11"><a href="#cb23-11" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb23-12"><a href="#cb23-12" aria-hidden="true" tabindex="-1"></a><span class="kw">theorem</span><span class="fu"> unionInd_spec </span>(this other : Bitset w) (i : Nat) (changed : Bool) :</span>
-<span id="cb23-13"><a href="#cb23-13" aria-hidden="true" tabindex="-1"></a>  (∀ j : Fin (numWords w), (unionInd this other i changed).<span class="fl">1.</span>words[j] =</span>
-<span id="cb23-14"><a href="#cb23-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> i ≤ j <span class="cf">then</span> this.words[j] ||| other.words[j] <span class="cf">else</span> this.words[j])</span>
-<span id="cb23-15"><a href="#cb23-15" aria-hidden="true" tabindex="-1"></a>  ∧ ((unionInd this other i changed).<span class="dv">2</span> ↔</span>
-<span id="cb23-16"><a href="#cb23-16" aria-hidden="true" tabindex="-1"></a>    changed ∨ ∃ j : Fin (numWords w),</span>
-<span id="cb23-17"><a href="#cb23-17" aria-hidden="true" tabindex="-1"></a>      i ≤ j ∧ !(other.words[j].wordSubset this.words[j]))</span>
-<span id="cb23-18"><a href="#cb23-18" aria-hidden="true" tabindex="-1"></a>  := <span class="kw">by</span></span>
-<span id="cb23-19"><a href="#cb23-19" aria-hidden="true" tabindex="-1"></a>  <span class="kw">rw</span> [Fin.forall_iff, Fin.exists_iff]</span>
-<span id="cb23-20"><a href="#cb23-20" aria-hidden="true" tabindex="-1"></a>  <span class="kw">fun_induction</span> unionInd this other i changed &lt;;&gt; <span class="kw">grind</span></span></code></pre></div>
+class="sourceCode lean"><code class="sourceCode lean"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span><span class="fu"> unionInd </span>(s t : Bitset d) : Bitset d × Bool :=</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>  go s <span class="dv">0</span> <span class="cn">false</span></span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a><span class="kw">where</span></span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>  go (s : Bitset d) (i : Nat) (Δ : Bool) : Bitset d × Bool :=</span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> _ : i &lt; numWords d <span class="cf">then</span></span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a>      <span class="kw">let</span> sw := s.words[i]</span>
+<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a>      <span class="kw">let</span> sw&#39; := sw ||| t.words[i]</span>
+<span id="cb23-8"><a href="#cb23-8" aria-hidden="true" tabindex="-1"></a>      <span class="kw">let</span> s := {</span>
+<span id="cb23-9"><a href="#cb23-9" aria-hidden="true" tabindex="-1"></a>        words := s.words.set i sw&#39;,</span>
+<span id="cb23-10"><a href="#cb23-10" aria-hidden="true" tabindex="-1"></a>        wf := <span class="kw">by</span> <span class="kw">grind</span> [s.wf, t.wf]</span>
+<span id="cb23-11"><a href="#cb23-11" aria-hidden="true" tabindex="-1"></a>      }</span>
+<span id="cb23-12"><a href="#cb23-12" aria-hidden="true" tabindex="-1"></a>      go s (i + <span class="dv">1</span>) (Δ || sw != sw&#39;)</span>
+<span id="cb23-13"><a href="#cb23-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span> (s, Δ)</span>
+<span id="cb23-14"><a href="#cb23-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb23-15"><a href="#cb23-15" aria-hidden="true" tabindex="-1"></a><span class="kw">theorem</span><span class="fu"> unionInd.go_spec </span>(t s : Bitset d) (i : Nat) (Δ : Bool) :</span>
+<span id="cb23-16"><a href="#cb23-16" aria-hidden="true" tabindex="-1"></a>    <span class="kw">let</span> (s&#39;, Δ&#39;) := go t s i Δ</span>
+<span id="cb23-17"><a href="#cb23-17" aria-hidden="true" tabindex="-1"></a>    (∀ j : Fin (numWords d),</span>
+<span id="cb23-18"><a href="#cb23-18" aria-hidden="true" tabindex="-1"></a>      s&#39;.words[j] = <span class="cf">if</span> i ≤ j <span class="cf">then</span> s.words[j] ||| t.words[j] <span class="cf">else</span> s.words[j])</span>
+<span id="cb23-19"><a href="#cb23-19" aria-hidden="true" tabindex="-1"></a>    ∧ (Δ&#39; ↔ Δ ∨ </span>
+<span id="cb23-20"><a href="#cb23-20" aria-hidden="true" tabindex="-1"></a>      ∃ j : Fin (numWords d), i ≤ j ∧ !(t.words[j].wordSubset s.words[j])) := <span class="kw">by</span></span>
+<span id="cb23-21"><a href="#cb23-21" aria-hidden="true" tabindex="-1"></a>  <span class="kw">simp</span> <span class="kw">only</span> [Fin.forall_iff, Fin.exists_iff]</span>
+<span id="cb23-22"><a href="#cb23-22" aria-hidden="true" tabindex="-1"></a>  <span class="kw">fun_induction</span> go t s i Δ &lt;;&gt; <span class="kw">grind</span></span></code></pre></div>
 <p>Like the imperative proof, this requires a separate
-<code>unionInd_spec</code> theorem which proves a lower-level statement
-of behavior about <code>unionInd</code> through induction. Specifically,
-it proves that <code>unionInd</code> implements <code>union</code> for
-indices starting at <code>i</code> and onward.</p>
+<code>unionInd.go_spec</code> theorem which proves a lower-level
+statement of behavior about <code>unionInd</code> through induction.
+Specifically, it proves that <code>unionInd</code> implements
+<code>union</code> for indices starting at <code>i</code> and
+onward.</p>
+<p>Note that the if-expression requires the syntax
+<code>_ : i &lt; numWords d</code> for a similar reason to the
+<code>let (eq := _)</code> annotation earlier. It introduces the fact
+that <code>i &lt; numWords d</code> into the function body’s type
+context, which allows the indexing such as <code>s.words[i]</code> to
+prove that <code>i</code> is in-bounds.</p>
 <h1 id="reflection">Reflection</h1>
 <p>Overall, I am fairly pleased with <a
 href="https://github.com/willcrichton/verified-bitset">the result</a> in
@@ -1395,9 +1400,9 @@ style or performance to achieve correctness.</p>
 <p>I did experience several “abstraction taxes” where trying to write a
 clean implementation led to an ugly or impossible proof.</p>
 <ul>
-<li><p><strong>Lean:</strong> I disliked how I have to avoid pattern
-matching and also have to sprinkle various <code>h : ...</code>
-annotations around to bring a proof term into scope. In the
+<li><p><strong>Lean:</strong> I disliked how I have to sprinkle various
+<code>let (eq := _)</code> and <code>if _ : ...</code> annotations
+around to bring a proof term into the function body scope. In the
 <code>union</code> example, I had to forgo abstraction to achieve
 optimal performance.</p></li>
 <li><p><strong>Verus:</strong> The spec language being different from
