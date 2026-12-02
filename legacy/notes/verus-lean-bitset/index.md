@@ -100,7 +100,7 @@ author: Will Crichton
 
   code { white-space: nowrap; }
 
-  summary { text-align: right; font-size: 90%; }
+  summary { text-align: right; font-size: 90%; cursor: pointer; }
   summary p { display: inline; }
   details > div { padding-left: 4em; }
 
@@ -129,7 +129,7 @@ author: Will Crichton
 
 
 A lot of people are now interested in software verification, both because <abbr>AI</abbr> is finding many bugs, and because <abbr>AI</abbr> is lowering the barrier to entry to formal methods. I believe the future of verification is *proof-oriented programming*, a term I take from [F*].
-A core element of proof-oriented programming is that a system's implementation and specification live in one place, unified into the same or similar-looking language. As of November 2026, there are two proof-oriented programming languages that seem poised to catch on: [Verus] and [Lean]. This post describes a small case study which illustrates the contrasts between the two approaches.
+A core element of proof-oriented programming is that a system's specification can be proven directly about its implementation. As of November 2026, there are two proof-oriented programming languages that seem poised to catch on: [Verus] and [Lean]. This post describes a small case study which illustrates the contrasts between the two approaches.
 
 <details>
 <summary>
@@ -149,7 +149,7 @@ All code in this post is publicly available at [willcrichton/verified-bitset].
 
 # Bitset definition
 
-A bitset is defined by a *domain*, or the maximum number of elements in the set. The bitset contains an array of fixed-size integers, for simplicity always 64-bit. This array needs `⌈domain / 64⌉` words. We'll look at the Verus definition on the left, and the Lean definition on the right.
+A bitset is defined by a *domain*, or the maximum number of elements in the set. The bitset contains an array of fixed-size integers, for simplicity always 64-bit. This array needs `⌈domain / 64⌉` words. We'll look at the Verus definition on the left, and the Lean definition on the right (or top / bottom on mobile).
 
 ::: {.sbs}
 ```verus
@@ -160,28 +160,27 @@ struct Bitset {
 
 impl Bitset {
   #[vstd::contrib::auto_spec]
-  fn num_words(domain: usize) -> usize {
-    domain / 64 +
-    if domain % 64 != 0 { 1 } else { 0 }
+  fn num_words(d: usize) -> usize {
+    d / 64 + if d % 64 != 0 { 1 } else { 0 }
   }
 }
 ```
 
 ```lean
-abbrev numWords (w : Nat) :=
-  (w + 63) / 64
+abbrev Bitset.numWords (d : Nat) : Nat :=
+  (d + 63) / 64
 
-structure Bitset (w : Nat) where
-  words : Vector UInt64 (numWords w)
+structure Bitset (d : Nat) where
+  words : Vector UInt64 (Bitset.numWords d)
   -- ...
 ```
 :::
 
-One difference is that the domain is encoded as a field in Rust and as a type parameter in Lean. The type parameter encoding seems like the most proof-oriented design, because the field `words` carries its length `numWords w` in its type (i.e., it is *intrinsically* verified). But the field encoding is idiomatic for Rust, and a type parameter would not work as expected --- a type such as `[u64; num_words(w)]` is currently unstable in Rust and unsupported in Verus (we thus must use *extrinsic* verification).
+One difference is that the domain is encoded as a field in Rust and as a type parameter in Lean. The type parameter encoding seems like the most proof-oriented design, because the field `words` carries its length `numWords d` in its type (i.e., it is *intrinsically* verified). But the field encoding is idiomatic for Rust, and a type parameter would not work as expected --- a type such as `[u64; num_words(d)]` is currently unstable in Rust and unsupported in Verus (we thus must use *extrinsic* verification).
 
 Another difference is that the Rust `words` array contains unboxed integers, while in Lean, `words` will box each word individually. We would need to use a specialized type of unboxed integer arrays in Lean to get memory-parity with Rust.
 
-The `num_words` implementation in Rust is more complex than Lean in two ways. First is `auto_spec`, which we will discuss shortly. Second is the idiosyncratic implementation of ceiling division. In Rust, the domain is a `usize`, meaning it can overflow (which Verus categorically prevents). The expression `(domain + 63) / 64` overflows for `domain > usize::MAX - 63`. This is not an issue in Lean because most arithmetic happens on natural numbers (`Nat`) which have unbounded size.
+The `num_words` implementation in Rust is more complex than Lean in two ways. First is `auto_spec`, which we will discuss shortly. Second is the idiosyncratic implementation of ceiling division. In Rust, the domain is a `usize`, meaning it can overflow (which Verus categorically prevents). The expression `(d + 63) / 64` overflows for `d > usize::MAX - 63`. This is not an issue in Lean because most arithmetic happens on natural numbers (`Nat`) which have unbounded size.
 
 <details>
 <summary>
@@ -208,7 +207,7 @@ impl Bitset {
   spec fn wf_padding(self) -> bool {
     forall |idx: int, bit: usize|
       0 <= idx < self.words.len() && bit < 64
-      && self.domain <= 64 * idx + bit
+      && self.domain() <= 64 * idx + bit
       ==> !#[trigger]
         test_bit(self.words[idx], bit)
   }
@@ -216,19 +215,19 @@ impl Bitset {
 ```
 
 ```lean
-abbrev wf {w : Nat}
-  (words : Vector UInt64 (numWords w)) : Prop :=
-  ∀ (idx : Fin (numWords w)) (bit : Fin 64),
-  w ≤ 64 * idx + bit →
+abbrev Bitset.WF {d : Nat}
+  (words : Vector UInt64 (Bitset.numWords d)) : Prop :=
+  ∀ (idx : Fin (Bitset.numWords d)) (bit : Fin 64),
+  d ≤ 64 * idx + bit →
   words[idx].testBit (.ofNat bit) = false
 
-structure Bitset (w : Nat) where
+structure Bitset (d : Nat) where
   -- ...
-  hwf : wf words
+  wf : Bitset.WF words
 ```
 :::
 
-Lean has the length invariant encoded already, so it only needs the padding invariant. You can read `wf` as: "for all words and for all bits, if the number corresponding to the word/bit is outside the domain, then its bit should be 0" (represented as a helper function `testBit` which is false). We then attach `wf` to `Bitset` by making it a field `hwf : wf words`. Thus the data structure always carries its proof of well-formedness.
+Lean has the length invariant encoded already, so it only needs the padding invariant. You can read `WF` as: "for all words and for all bits, if the number corresponding to the word/bit is outside the domain, then its bit should be 0" (represented as a helper function `testBit`). We then attach `WF` to `Bitset` by making it a field `wf : Bitset.WF words`. Thus the data structure always carries its proof of well-formedness.
 
 Rust needs both invariants encoded in `wf`. The first one is straightforward, that the number of words is correct. The `wf_padding` invariant shows how Verus properties can be more verbose than equivalent Lean properties in two ways:
 
@@ -262,25 +261,27 @@ impl Bitset {
 ```lean
 namespace Bitset
 
-@[grind] def coords (n : Fin w)
-  : Fin (numWords w) × UInt64 :=
+@[grind] 
+def coords (n : Fin d) : Fin (numWords d) × UInt64 :=
   (⟨n / 64, by grind⟩, UInt64.ofNat (n % 64))
 
-def contains (this : Bitset w) (n : Fin w) : Bool :=
-  let c := coords n
-  let word := this.words[c.fst]
-  word.testBit c.snd
+def contains (s : Bitset d) (n : Fin d) : Bool :=
+  let (idx, bit) := coords n
+  let word := s.words[idx]
+  word.testBit bit
 ```
 :::
 
 The Rust code here is largely idiomatic with two Verus additions. First, we would like to use functions such as `coords` and `num_words` within both specifications (such as `wf`) and implementations (such as `contains`). In Verus, these are different languages, so `auto_spec` allows `coords` to be used in both places. (This only works under certain conditions, and I can't find good documentation for `auto_spec`, so hard to offer more details.)
 Second, in Rust, `contains` has a `requires` clause indicating the preconditions that the bitset is well-formed (recall the previous section) and that `n` is within the domain.
 
-The Lean code is both simpler and more complex. The word index produced by `coords` is of type `Fin (numWords w)`, which requires us to prove that `n / 64 < numWords w`. Thankfully the [`grind`][grind] tactic can easily dispatch this proof. Note that the `@[grind]` annotation on `coords` makes the definition of `coords` transparent to the `grind` tactic, similar to the concept of an `open` spec in Verus.
+The Lean code is simpler but with its own idiosyncracies. The word index produced by `coords` is of type `Fin (numWords d)`, which requires us to prove that `n / 64 < numWords d`. Thankfully the [`grind`][grind] tactic can easily dispatch this proof. Note that the `@[grind]` annotation on `coords` makes the definition of `coords` transparent to the `grind` tactic, similar to the concept of an `broadcast` spec in Verus.
 
-The two preconditions are already captured by the `hwf` field on `Bitset` and the type of `n` as `Fin w`. However, one detail is odd: we have to do `let c := coords n` and then project out `c.fst` and `c.snd` rather than pattern-matching. This is because pattern matching in Lean can lose provenance at proof time. If we wrote `let (idx, bit) := coords n` and then tried to reason about `this.words[idx]`, Lean would complain "all I know about `idx` is that it's of type `Fin (numWords w)`!" That is, Lean would forget that `idx = n / 64`, which is essential for our proofs. I don't really understand why this limitation exists, but it makes our Lean code decidedly uglier.
+The two preconditions are already captured by the `wf` field on `Bitset` and the type of `n` as `Fin d`. Another notable detail is that in Lean, because `s.words` is indexed by a `Fin` (i.e., a proof that the index is in-bounds), indexing does not incur a bounds-check. In Rust, while Verus does ensure that the bounds-check never panics, Verus does not change the underlying Rust semantics. To actually eliminate the runtime bounds-check, you have to write (provably safe) `unsafe` code like this:
 
-Another notable detail is that in Lean, because `this.words` is indexed by a `Fin` (i.e., a proof that the index is in-bounds), indexing does not incur a bounds-check. In Rust, while Verus does ensure that the bounds-check never panics, Verus does not change the underlying Rust semantics. To actually eliminate the runtime bounds-check, you have to write (provably safe) `unsafe` code like this:
+
+<!-- However, one detail is odd: we have to do `let c := coords n` and then project out `c.fst` and `c.snd` rather than pattern-matching. This is because pattern matching in Lean can lose provenance at proof time. If we wrote `let (idx, bit) := coords n` and then tried to reason about `this.words[idx]`, Lean would complain "all I know about `idx` is that it's of type `Fin (numWords d)`!" That is, Lean would forget that `idx = n / 64`, which is essential for our proofs. I don't really understand why this limitation exists, but it makes our Lean code decidedly uglier. -->
+
 
 ```verus
 impl Bitset {
@@ -313,24 +314,24 @@ impl View for Bitset {
 ```
 
 ```lean
-def toFinset (this : Bitset w) : Finset (Fin w) :=
-  Finset.univ.filter (this.contains ·)
+def toFinset (s : Bitset d) : Finset (Fin d) :=
+  Finset.univ.filter (s.contains ·)
 
 @[simp]
-theorem mem_toFinset {s : Bitset w} {n : Fin w}
-  : n ∈ s.toFinset ↔ s.contains n := by
+theorem mem_toFinset {s : Bitset d} {n : Fin d} : 
+    n ∈ s.toFinset ↔ s.contains n := by 
   simp [toFinset]
 ```
 :::
 
-Lean's Mathlib provides a data structure of finite sets called [`Finset`], so we model the bitset as a `Finset (Fin w)`, or a finite set of the numbers up to `w`. We construct this with `Finset.univ` (the set of all values in the type `Fin w`), and filter it to those numbers contained in `this`. Additionally, we provide a theorem which relates `Bitset.contains` to the membership operator on `Finset` and add it to the `simp` tactic (comparable to `grind`, but with different search strategies). This theorem is necessary to make the proofs of the remaining theorems which connect `Bitset` to `Finset` relatively compact.
+Lean's Mathlib provides a data structure of finite sets called [`Finset`], so we model the bitset as a `Finset (Fin d)`, or a finite set of the numbers up to `d`. We construct this with `Finset.univ` (the set of all values in the type `Fin d`), and filter it to those numbers contained in `s`. Additionally, we provide a theorem which relates `Bitset.contains` to the membership operator on `Finset` and add it to the `simp` tactic (comparable to `grind`, but with different search strategies). This theorem is necessary to make the proofs of the remaining theorems which connect `Bitset` to `Finset` relatively compact.
 
 <details>
 <summary>
-*Why do we need to write* `(this.contains ·)` *instead of just* `this.contains`?
+*Why do we need to write* `(s.contains ·)` *instead of just* `s.contains`?
 </summary>
 <div>
-The eagle-eyed functional programmer may notice an unnecessary eta-expansion where `(this.contains ·)` is shorthand for `fun x => this.contains x`. We have to do this because `Finset.filter` expects a function which returns a `Prop` (a proposition, `True` or `False`, potentially undecidable), but `contains` returns a `Bool` (a boolean, `true` or `false`, decidable). The eta-expansion allows Lean to automatically convert from `Bool` to `Prop` on our behalf. It's useful to observe this distinction because it doesn't exist in Verus!
+The eagle-eyed functional programmer may notice an unnecessary eta-expansion where `(s.contains ·)` is shorthand for `fun x => s.contains x`. We have to do this because `Finset.filter` expects a function which returns a `Prop` (a proposition, `True` or `False`, potentially undecidable), but `contains` returns a `Bool` (a boolean, `true` or `false`, decidable). The eta-expansion allows Lean to automatically convert from `Bool` to `Prop` on our behalf. It's useful to observe this distinction because it doesn't exist in Verus!
 </div>
 </details>
 
@@ -368,9 +369,9 @@ namespace UInt64
 
 @[simp, grind =]
 theorem testBit_or (a b j : UInt64) :
-  (a ||| b).testBit j =
-  (a.testBit j || b.testBit j)
-  := by simp [testBit]; bv_decide
+    (a ||| b).testBit j =
+    (a.testBit j || b.testBit j) := by 
+  simp [testBit, bne]; bv_decide
 ```
 :::
 
@@ -383,12 +384,13 @@ Now we can put all the pieces together to define a verified method which constru
 ::: {.sbs}
 ```verus
 impl Bitset {
-  pub fn empty(domain: usize) -> (set: Self)
-    ensures set.wf(), set@ == Set::empty(),
-      set.domain() == domain
+  pub fn empty(d: usize) -> (set: Self)
+    ensures set.wf(), 
+      set@ == Set::empty(),
+      set.domain() == d
   {
-    let words = vec![0u64; Self::num_words(domain)];
-    Bitset { domain, words }
+    let words = vec![0u64; Self::num_words(d)];
+    Bitset { domain: d, words }
   }
 }
 ```
@@ -396,21 +398,20 @@ impl Bitset {
 ```lean
 namespace Bitset
 
-def empty (w : Nat) : Bitset w := {
-  words := Vector.replicate (numWords w) 0,
-  hwf := by simp [wf, UInt64.testBit]
-}
+def empty (d : Nat) : Bitset d where
+  words := Vector.replicate (numWords d) 0
+  wf := by simp [WF, UInt64.testBit]
 
-theorem toFinset_empty (w : Nat)
-  : (Bitset.empty w).toFinset = ∅ := by
-  ext k; simp [empty, contains, UInt64.testBit]
+theorem toFinset_empty (d : Nat) : 
+    (empty d).toFinset = ∅ := by 
+  ext; simp [empty, contains, UInt64.testBit]
 ```
 :::
 
-In both Rust and Lean, we build a vector of length `num_words`. We also ensure the resulting set is well-formed, either by providing the proof `hwf := ...` or by `ensures set.wf()`. To declare that the resulting set is the empty set, we assert that it is equal to the empty abstract set, either `Set::empty()` in Verus or `Finset.empty` (∅) in Lean.
+In both Rust and Lean, we build a vector of length `num_words`. We also ensure the resulting set is well-formed, either by providing the proof `wf := ...` or by `ensures set.wf()`. To declare that the resulting set is the empty set, we assert that it is equal to the empty abstract set, either `Set::empty()` in Verus or `Finset.empty` (∅) in Lean.
 
 
-Notably in Verus, we also declare that `set.domain() == domain`. This is because Verus only reasons modularly about executable code such as `empty`, meaning proofs about code using `empty` cannot look into its implementation. This equality predicate is necessary for library clients to write code such as `Bitset::empty(10).contains(9)`, since they need to know that `domain == 10` to know that `9` is within the domain. In Lean, the domain is already in the bitset type, so this is not necessary.
+Notably in Verus, we also declare that `set.domain() == d`. This is because Verus only reasons modularly about executable code such as `empty`, meaning proofs about code using `empty` cannot look into its implementation. This equality predicate is necessary for library clients to write code such as `Bitset::empty(10).contains(9)`, since they need to know that `d == 10` to know that `9` is within the domain. In Lean, the domain is already in the bitset's type, so this is not necessary.
 
 # Set insertion
 
@@ -436,24 +437,22 @@ impl Bitset {
 ```
 
 ```lean
-def insert (this : Bitset w) (n : Fin w)
-  : Bitset w :=
-  let c := coords n
-  let new_word := this.words[c.fst].setBit c.snd
-  let words := this.words.set c.fst new_word
-  { words, hwf := by grind [this.hwf]}
+protected def insert (s : Bitset d) (n : Fin d) : Bitset d :=
+  let (eq := _) (idx, bit) := coords n
+  let words := s.words.modify idx (·.setBit bit)
+  { words, wf := by grind [s.wf] }
 
-theorem toFinset_insert (s : Bitset w) (n : Fin w)
-  : (s.insert n).toFinset = insert n s.toFinset
-  := by ext; simp [contains, Bitset.insert]; grind
+theorem toFinset_insert (s : Bitset d) (n : Fin d) : 
+    (s.insert n).toFinset = insert n s.toFinset := by 
+  ext; simp [contains, Bitset.insert]; grind
 ```
 :::
 
-The Lean implementation uses a purely-functional style. (We'll see an imperative Lean style shortly.) Mutating the vector with `this.words.set` nominally produces a new vector, which we put into a new `Bitset`. However, if no other code holds a reference to `words`, then the [`Array.set`] documentation says that the underlying storage is modified in-place. The theorem that `insert` is correct is still short and sweet: the insert on a `Bitset` behaves like insert on a `Finset`.
+The Lean implementation uses a purely-functional style. (We'll see an imperative Lean style shortly.) Mutating the vector with `s.words.modify` nominally produces a new vector, which we put into a new `Bitset`. However, if no other code holds a reference to `words`, then the [`Vector.modify`] documentation says that the underlying storage is modified in-place. The theorem that `insert` is correct is still short and sweet: the insert on a `Bitset` behaves like insert on a `Finset`.
+
+One bizarre piece of Lean syntax is the `(eq := _)` annotation on the first let-binding. This annotation is needed because the `wf` proof is produced inside the definition of `insert` rather than outside. Specifically, let-bindings with pattern matching by default "forget" their provenance, so the `grind` tactic does not know that `idx = (coords n).1`. The `(eq := _)` annotation puts that fact into the function's type context, enabling `grind` to succeed in proving well-formedness.
 
 In Verus, we use an idiomatic `&mut self` reference. This requires us to show that the data structure is still valid after being changed, specifically we ensure `final(self).wf()` and also ensure that `domain` has not changed. This uses the `old(..)` and `final(..)` syntaxes to refer to a variable's value at the beginning and end of the function. The theorem that `insert` is correct again looks like the one in Lean, but using `@` instead of `toFinset`.
-
-Like before, in Lean `insert` still annoyingly uses `c.fst` instead of `idx`. Additionally, in Verus `self.words[idx]` incurs a bounds-check at runtime unless we use the verified `unsafe` code.
 
 # Subsetting
 
@@ -462,33 +461,33 @@ Thus far the proofs have been relatively trivial --- one or two tactics in Lean,
 ::: {.sbs}
 ```verus
 impl Bitset {
-  pub fn is_subset(&self, other: &Bitset)
+  pub fn is_subset(&self, t: &Bitset)
     -> (result: bool)
-    requires self.wf(), other.wf(),
-      self.domain() == other.domain()
-    ensures result == self@.subset_of(other@)
+    requires self.wf(), t.wf(),
+      self.domain() == t.domain()
+    ensures result == self@.subset_of(t@)
   {
-    proof { self.lemma_is_subset(*other); }
-    self.words.iter().zip(&other.words).all(
+    proof { self.lemma_is_subset(*t); }
+    self.words.iter().zip(&t.words).all(
       |(a, b)| -> (r: bool)
         ensures r == word_subset(*a, *b)
       { word_subset(*a, *b) })
   }
 
-  proof fn lemma_is_subset(self, other: Bitset)
-    requires self.wf(), other.wf(),
-      self.domain() == other.domain()
-    ensures self@.subset_of(other@) <==>
+  proof fn lemma_is_subset(self, t: Bitset)
+    requires self.wf(), t.wf(),
+      self.domain() == t.domain()
+    ensures self@.subset_of(t@) <==>
       forall |i: int| 0 <= i < self.words.len()
         ==> word_subset(#[trigger] self.words[i],
-          other.words[i])
+          t.words[i])
   {
-    if self@.subset_of(other@) {
+    if self@.subset_of(t@) {
       assert forall |i: int, bit: usize|
         0 <= i < self.words.len()
         && bit < 64
         && #[trigger] test_bit(self.words[i], bit)
-        implies test_bit(other.words[i], bit)
+        implies test_bit(t.words[i], bit)
         by { assert(self@.contains(
           (64 * i + bit) as nat)); }
     }
@@ -497,20 +496,18 @@ impl Bitset {
 ```
 
 ```lean
-def isSubset (this other : Bitset w) : Bool :=
-  this.words.isEqv other.words UInt64.wordSubset
+def isSubset (s t : Bitset d) : Bool :=
+  s.words.isEqv t.words UInt64.wordSubset
 
-theorem toFinset_isSubset (s1 s2 : Bitset w)
-  : s1.isSubset s2 ↔ s1.toFinset ⊆ s2.toFinset
-  := by
+theorem toFinset_isSubset (s t : Bitset d) : 
+    s.isSubset t ↔ s.toFinset ⊆ t.toFinset := by
   simp [isSubset,
     Vector.isEqv_iff_rel, Finset.subset_iff,
-    UInt64.wordSubset_iff_testBit]
-  refine ⟨by grind [contains],
-    fun h i hi j hj hb => ?_⟩
+    UInt64.wordSubset_iff_testBit, contains]
+  refine ⟨by grind, fun h i hi j hj hb => ?_⟩
   have := @h ⟨64 * i + j,
-    by grind [s1.hwf ⟨i, hi⟩ ⟨j, hj⟩]⟩
-  grind [contains]
+    by grind [s.wf ⟨i, hi⟩ ⟨j, hj⟩]⟩
+  grind
 ```
 :::
 
@@ -522,7 +519,7 @@ Why these proofs? How did I know to define `lemma_is_subset` exactly as it is, o
 
 # Set union
 
-Finally, we conclude with the most ambitious method: unioning one bitset into another. Specifically, `union` will add all the elements from `other` to `self`, and it will return `true` if `self` changed in the process. We will now consider each language in turn.
+Finally, we conclude with the most ambitious method: unioning one bitset into another. Specifically, `union s t` will add all the elements from `t` to `s`, and it will return `true` if `s` changed in the process. We will now consider each language in turn.
 
 ## Union in Verus
 
@@ -530,27 +527,27 @@ In the Rust implementation, I picked a style I felt most idiomatic for non-Verus
 
 ```verus
 impl Bitset {
-  pub fn union(&mut self, other: &Bitset) -> (changed: bool)
-    requires self.wf(), other.wf(), self.domain() == other.domain()
+  pub fn union(&mut self, t: &Bitset) -> (changed: bool)
+    requires self.wf(), t.wf(), self.domain() == t.domain()
     ensures final(self).wf(), final(self).domain() == old(self).domain(),
-      final(self)@ == old(self)@.union(other@),
+      final(self)@ == old(self)@.union(t@),
       changed == !(final(self)@ =~= old(self)@)
   {
-    let ghost old_words = self.words@;
+    let ghost old_words = old(self).words@;
     let ghost new_words = final(self).words@;
-    proof { other.lemma_is_subset(*self); }
+    proof { t.lemma_is_subset(*self); }
 
     let mut changed = false;
     #[verifier::loop_isolation(false)]
-    for (self_word, other_word) in iter: self.words.iter_mut().zip(&other.words)
+    for (s_word, t_word) in iter: self.words.iter_mut().zip(&t.words)
       invariant forall |i: int| 0 <= i < iter.index() ==>
-          #[trigger] new_words[i] == old_words[i] | other.words[i],
+          #[trigger] new_words[i] == old_words[i] | t.words[i],
         changed == !forall |i: int| 0 <= i < iter.index() ==>
-          word_subset(#[trigger] other.words[i], old_words[i]),
+          word_subset(#[trigger] t.words[i], old_words[i]),
     {
-      let orig_word = *self_word;
-      *self_word |= *other_word;
-      changed |= *self_word != orig_word;
+      let orig_word = *s_word;
+      *s_word |= *t_word;
+      changed |= *s_word != orig_word;
     }
 
     changed
@@ -558,7 +555,7 @@ impl Bitset {
 }
 ```
 
-The majority of the function is dedicated to Verus code. The pre/post conditions are similar to those for `insert`. The loop performs the bitwise-<abbr>OR</abbr> over all the words of `self`, and updates `changed` accordingly. This loop requires an invariant to describe its behavior. The first invariant says "the function has mutated `self` for all `i` up to the current iteration", and the second invariant says "changed reflects whether `other` is not a subset of `self`". The `loop_isolation(false)` attribute allows the solver to reason about the loop in its context, so for example we do not need to write `final(self).wf()` as part of the invariant.
+The majority of the function is dedicated to Verus code. The pre/post conditions are similar to those for `insert`. The loop performs the bitwise-<abbr>OR</abbr> over all the words of `self`, and updates `changed` accordingly. This loop requires an invariant to describe its behavior. The first invariant says "the function has mutated `self` for all `i` up to the current iteration", and the second invariant says "changed reflects whether `t` is not a subset of `self`". The `loop_isolation(false)` attribute allows the solver to reason about the loop in its context, so for example we do not need to write `final(self).wf()` as part of the invariant.
 
 <details>
 <summary>
@@ -582,106 +579,117 @@ Union can be implemented in several ways depending on the style of programming a
 A straightforward functional-style implementation of `union` in Lean which uses Lean's libraries looks like this:
 
 ```lean
-def unionFunc (this other : Bitset w) : Bitset w × Bool :=
-  let changed := !other.isSubset this
-  let words := this.words.mapFinIdx fun i word _ => word ||| other.words[i]
-  ({ words, hwf := by grind [this.hwf, other.hwf] }, changed)
+def unionFunc (s t : Bitset d) : Bitset d × Bool :=
+  let Δ := !t.isSubset s
+  let words := s.words.mapFinIdx fun i word _ => word ||| t.words[i]
+  ({ words, wf := by grind [s.wf, t.wf] }, Δ)
 ```
 
-This uses [`Vector.mapFinIdx`] to map over each word along with its index, bitwise-<abbr>OR</abbr>ing with `other`. The proof of well-formedness is straightforward. However, the `changed` implementation is less efficient than in Rust, because (a) `isSubset` requires three bit operations per word rather than one, and (b) `isSubset` requires a second pass over the data with all its attendant cache issues.
+This uses [`Vector.mapFinIdx`] to map over each word along with its index, bitwise-<abbr>OR</abbr>ing with `t`. The proof of well-formedness is straightforward. However, the `Δ` implementation is less efficient than in Rust, because (a) `isSubset` requires three bit operations per word rather than one, and (b) `isSubset` requires a second pass over the data with all its attendant cache issues.
 
 This simple implementation has a correspondingly simple proof of correctness:
 
 ```lean
-theorem toFinset_unionFunc_words (s1 s2 : Bitset w)
-  : (s1.unionFunc s2).1.toFinset = s1.toFinset ∪ s2.toFinset := by
-  ext k; simp [contains, unionFunc]
+theorem toFinset_unionFunc_words (s t : Bitset d) :
+    let (s', _) := s.unionFunc t
+    s'.toFinset = s.toFinset ∪ t.toFinset := by 
+  ext; simp [contains]
 
-theorem toFinset_unionFunc_changed (s1 s2 : Bitset w)
-  : (s1.unionFunc s2).2 ↔ (s1.unionFunc s2).1.toFinset ≠ s1.toFinset := by
-  rw [toFinset_unionFunc_words]; simp [unionFunc, ← toFinset_isSubset]
+theorem toFinset_unionFunc_Δ (s t : Bitset d) :
+    let (s', Δ) := s.unionFunc t
+    Δ ↔ s'.toFinset ≠ s.toFinset := by
+  have := toFinset_unionFunc_words s t
+  simp_all [unionFunc, ← toFinset_isSubset]
 ```
 
-The first theorem says that `unionFunc` on bitsets implements union on `Finset`. The second theorem says that iff `changed` is true, then the unioned set is not equal to the original set.
+The first theorem says that `unionFunc` on bitsets implements union on `Finset`. The second theorem says that iff `Δ` is true, then the unioned set is not equal to the original set.
 
 ### Imperative union
 
 Another possibility is to write an imperative-style implementation using Lean's support for monads:
 
 ```lean
-def unionImpWords {n} (this other : Vector UInt64 n)
-  : Vector UInt64 n × Bool := Id.run do
-  let mut this := this
-  let mut changed := false
-  for h : i in [0 : n], other_word in other do
-    let old_word := this[i]
-    let new_word := old_word ||| other_word
-    changed := changed || new_word != old_word
-    this := this.set i new_word
-  return (this, changed)
+def unionImpWords {n} (s t : Vector UInt64 n) : Vector UInt64 n × Bool := Id.run do
+  let mut s' := s
+  let mut Δ := false
+  for h : i in [0 : n], tw in t do
+    let sw := s'[i]
+    let sw' := sw ||| tw
+    Δ := Δ || sw' != sw
+    s' := s'.set i sw'
+  return (s', Δ)
 
-def unionImp (this other : Bitset w) : Bitset w × Bool :=
-  let r := unionImpWords this.words other.words
-  ({ words := r.1, hwf := by grind [unionImpWords_spec, this.hwf, other.hwf] }, r.2)
+def unionImp (s t : Bitset d) : Bitset d × Bool :=
+  let (eq := _) (words', Δ) := unionImpWords s.words t.words
+  let s' := {
+    words := words',
+    wf := by grind [unionImpWords_spec, s.wf, t.wf]
+  }
+  (s', Δ)
 ```
 
-This code reads more like the Rust implementation. However, the inner loop needs to be factored into a separate `unionImpWords` helper function. The reason is that unlike `empty` and `insert`, here the proof of well-formedness (`hwf := by ...`) requires nontrivial reasoning. The proof is therefore dramatically simpler if we can write a lemma about `unionImpWords` and use that inside the proof of well-formedness as well as in the proof of functional correctness of `union`. This pattern is often used in Lean libraries by having an inner "raw" data structure which lacks an invariant (e.g., [`Std.DHashMap.Raw`]), and then an outer "nice" data structure which bundles the raw data with an invariant (e.g., [`Std.DHashMap`]).
+This code reads more like the Rust implementation. However, the inner loop needs to be factored into a separate `unionImpWords` helper function. The reason is that unlike `empty` and `insert`, here the proof of well-formedness (`wf := by ...`) requires nontrivial reasoning. The proof is therefore dramatically simpler if we can write a lemma about `unionImpWords` and use that inside the proof of well-formedness as well as in the proof of functional correctness of `union`. This pattern is often used in Lean libraries by having an inner "raw" data structure which lacks an invariant (e.g., [`Std.DHashMap.Raw`]), and then an outer "nice" data structure which bundles the raw data with an invariant (e.g., [`Std.DHashMap`]).
 
-I originally implemented `unionImpWords` with a subtle performance issue. If the for-loop iterates over both vectors like `old_word in this, other_word in other`, then both `this` and the for-loop's iterator hold a reference to the same input data, which causes a copy rather than in-place update when `this.set` is called.
+I originally implemented `unionImpWords` with a subtle performance issue. If the for-loop iterates over both vectors like `sw in s, tw in t`, then both `s` and the for-loop's iterator hold a reference to the same input data, which causes a copy rather than in-place update when `s.set` is called.
 
 The proof of correctness for `unionImp` involves using Lean's [`vcgen`] tactic for verifying imperative code:
 
 ```lean
 open Std.WP in
 set_option experimental.vcgen true in
-theorem unionImpWords_spec {n} (this other : Vector UInt64 n) :
-    (∀ j : Fin n, (unionImpWords this other).1[j] = this[j] ||| other[j])
-    ∧ (unionImpWords this other).2 = !other.isEqv this UInt64.wordSubset := by
-  generalize h : unionImpWords this other = r
+theorem unionImpWords_spec {n} (s t : Vector UInt64 n) :
+    let (words', Δ) := unionImpWords s t
+    (∀ j : Fin n, words'[j] = s[j] ||| t[j])
+    ∧ Δ = !t.isEqv s UInt64.wordSubset := by
+  generalize h : unionImpWords s t = r
   apply Id.of_run_eq_wp h
   simp only [Std.toStream, Std.Stream.next?, Std.Rii.Sliceable.mkSlice]
   vcgen invariants
-  · fun pref _ (ws, changed, s) =>
-      (∀ j (_ : j < n), ws[j] =
-        if j < pref.length then this[j] ||| other[j] else this[j])
-      ∧ (changed ↔ ∃ j, ∃ (_ : j < n),
-        j < pref.length ∧ !(other[j].wordSubset this[j]))
-      ∧ s = other.toArray.toSubarray pref.length
-  with finish [Array.toSubarray, Vector.isEqv_iff_rel]
+  · fun pref _ (ws, Δ, sub) =>
+      (∀ j (_ : j < n), ws[j] = if j < pref.length then s[j] ||| t[j] else s[j])
+      ∧ (Δ ↔ ∃ j, ∃ (_ : j < n), j < pref.length ∧ !(t[j].wordSubset s[j]))
+      ∧ Subarray.array sub = t.toArray 
+      ∧ Subarray.start sub = pref.length 
+      ∧ Subarray.stop sub = n
+  with finish [Subarray.array, Subarray.start, Subarray.stop, Vector.isEqv_iff_rel]
 ```
 
-This proof is tough to explain without a lot more context --- I recommend reading Lean's [guide to `vcgen`][vcgen-guide]. Focus on the theorem statement which describes the high-level behavior of `unionImpWords`. First, the resulting words contain the bitwise-<abbr>OR</abbr> of the input words. Second, the `changed` boolean reflects whether the second set of words is not a subset of the first set (duplicating the implementation of `isSubset`, which could be factored into a helper).
+This proof is tough to explain without a lot more context --- I recommend reading Lean's [guide to `vcgen`][vcgen-guide]. Focus on the theorem statement which describes the high-level behavior of `unionImpWords`. First, the resulting words contain the bitwise-<abbr>OR</abbr> of the input words. Second, the `Δ` boolean reflects whether the second set of words is not a subset of the first set (duplicating the implementation of `isSubset`, which could be factored into a helper).
 
-The `unionImpWords_spec` theorem is used in the `unionImp` well-formedness proof, and it also supports the corresponding `toFinset_unionImp_words` and `toFinset_unionImp_changed` theorems which are otherwise the same, so I do not reproduce them here.
+The `unionImpWords_spec` theorem is used in the `unionImp` well-formedness proof, and it also supports the corresponding `toFinset_unionImp_words` and `toFinset_unionImp_Δ` theorems which are otherwise the same, so I do not reproduce them here.
 
 ### Functional union, inductive
 
 An intermediate approach is to write in a functional-inductive style. This loses some of the conciseness of the functional-library style, but it has equivalent efficiency to the imperative style while requiring a much smaller proof:
 
 ```lean
-def unionInd (this other : Bitset w) (i := 0) (changed := false) : Bitset w × Bool :=
-  if h : i < numWords w then
-    let old := this.words[i]
-    let new := old ||| other.words[i]
-    let this := {
-      words := this.words.set i new,
-      hwf := by grind [this.hwf, other.hwf]
-    }
-    unionInd this other (i + 1) (changed || new != old)
-  else (this, changed)
+def unionInd (s t : Bitset d) : Bitset d × Bool :=
+  go s 0 false
+where
+  go (s : Bitset d) (i : Nat) (Δ : Bool) : Bitset d × Bool :=
+    if _ : i < numWords d then
+      let sw := s.words[i]
+      let sw' := sw ||| t.words[i]
+      let s := {
+        words := s.words.set i sw',
+        wf := by grind [s.wf, t.wf]
+      }
+      go s (i + 1) (Δ || sw != sw')
+    else (s, Δ)
 
-theorem unionInd_spec (this other : Bitset w) (i : Nat) (changed : Bool) :
-  (∀ j : Fin (numWords w), (unionInd this other i changed).1.words[j] =
-    if i ≤ j then this.words[j] ||| other.words[j] else this.words[j])
-  ∧ ((unionInd this other i changed).2 ↔
-    changed ∨ ∃ j : Fin (numWords w),
-      i ≤ j ∧ !(other.words[j].wordSubset this.words[j]))
-  := by
-  rw [Fin.forall_iff, Fin.exists_iff]
-  fun_induction unionInd this other i changed <;> grind
+theorem unionInd.go_spec (t s : Bitset d) (i : Nat) (Δ : Bool) :
+    let (s', Δ') := go t s i Δ
+    (∀ j : Fin (numWords d),
+      s'.words[j] = if i ≤ j then s.words[j] ||| t.words[j] else s.words[j])
+    ∧ (Δ' ↔ Δ ∨ 
+      ∃ j : Fin (numWords d), i ≤ j ∧ !(t.words[j].wordSubset s.words[j])) := by
+  simp only [Fin.forall_iff, Fin.exists_iff]
+  fun_induction go t s i Δ <;> grind
 ```
 
-Like the imperative proof, this requires a separate `unionInd_spec` theorem which proves a lower-level statement of behavior about `unionInd` through induction. Specifically, it proves that `unionInd` implements `union` for indices starting at `i` and onward.
+Like the imperative proof, this requires a separate `unionInd.go_spec` theorem which proves a lower-level statement of behavior about `unionInd` through induction. Specifically, it proves that `unionInd` implements `union` for indices starting at `i` and onward.
+
+Note that the if-expression requires the syntax `_ : i < numWords d` for a similar reason to the `let (eq := _)` annotation earlier. It introduces the fact that `i < numWords d` into the function body's type context, which allows the indexing such as `s.words[i]` to prove that `i` is in-bounds.
 
 # Reflection
 
@@ -689,7 +697,7 @@ Overall, I am fairly pleased with [the result][willcrichton/verified-bitset] in 
 
 I did experience several "abstraction taxes" where trying to write a clean implementation led to an ugly or impossible proof.
 
-- **Lean:** I disliked how I have to avoid pattern matching and also have to sprinkle various `h : ...` annotations around to bring a proof term into scope. In the `union` example, I had to forgo abstraction to achieve optimal performance.
+- **Lean:** I disliked how I have to sprinkle various `let (eq := _)` and `if _ : ...` annotations around to bring a proof term into the function body scope. In the `union` example, I had to forgo abstraction to achieve optimal performance.
 
 - **Verus:** The spec language being different from the implementation language introduces a lot of papercuts, like the limitations of `#[auto_spec]`. I also had to fight a bit to use the abstractions I wanted like `.iter().zip(..).all(..)`, which required an additional lemma specifically to model the interaction of `zip`, `all`, and the postcondition. It wasn't impossible, but the solver would have been happier if I wrote C-like Rust.
 
@@ -712,7 +720,7 @@ At least, specifications will always matter because they need to be either writt
 [`broadcast`]: https://verus-lang.github.io/verus/guide/broadcast_proof.html#adding-ambient-facts-to-the-proof-environment-with-broadcast
 [cedar]: https://www.amazon.science/blog/how-we-built-cedar-with-automated-reasoning-and-differential-testing
 [`div_ceil`]: https://doc.rust-lang.org/std/primitive.usize.html#method.div_ceil
-[`Array.set`]: https://lean-lang.org/doc/reference/latest/Basic-Types/Arrays/#Array___set
+[`Vector.modify`]: https://lean-lang.org/doc/api/Init/Data/Vector/Basic.html#Vector.modify
 [`Vector.isEqv`]: https://lean-lang.org/doc/api/Init/Data/Vector/Basic.html#Vector.isEqv
 [`Std.DHashMap`]: https://leanprover-community.github.io/mathlib4_docs/Std/Data/DHashMap/Basic.html#Std.DHashMap
 [`Std.DHashMap.Raw`]: https://leanprover-community.github.io/mathlib4_docs/Std/Data/DHashMap/RawDef.html#Std.DHashMap.Raw
