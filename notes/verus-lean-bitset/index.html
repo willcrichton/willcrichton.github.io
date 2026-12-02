@@ -711,7 +711,7 @@ I don’t want to make this post more complicated than it already is!</p>
 <p>The last difference is how we encode data structure invariants.
 Bitsets have two key invariants:</p>
 <ol type="1">
-<li>The array should have the right number of words.</li>
+<li>The array should have enough words to hold the entire domain.</li>
 <li>The unused “padding” bits at the end of the last word should be
 zero. (This will be needed to prove our <code>is_subset</code> method
 correct.)</li>
@@ -734,7 +734,7 @@ class="sourceCode verus"><code class="sourceCode verus"><span id="cb3-1"><a href
 <span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
 <div class="sourceCode" id="cb4"><pre
 class="sourceCode lean"><code class="sourceCode lean"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kw">abbrev</span><span class="fu"> Bitset.WF </span>{d : Nat}</span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>  (words : Vector UInt64 (Bitset.numWords d)) : <span class="dt">Prop</span> :=</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    (words : Vector UInt64 (Bitset.numWords d)) :=</span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>  ∀ (idx : Fin (Bitset.numWords d)) (bit : Fin <span class="dv">64</span>),</span>
 <span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>  d ≤ <span class="dv">64</span> * idx + bit →</span>
 <span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>  words[idx].testBit (.ofNat bit) = <span class="cn">false</span></span>
@@ -1038,7 +1038,7 @@ class="sourceCode verus"><code class="sourceCode verus"><span id="cb14-1"><a hre
 <span id="cb14-14"><a href="#cb14-14" aria-hidden="true" tabindex="-1"></a>  <span class="op">}</span></span>
 <span id="cb14-15"><a href="#cb14-15" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
 <div class="sourceCode" id="cb15"><pre
-class="sourceCode lean"><code class="sourceCode lean"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="at">protected</span> <span class="kw">def</span><span class="fu"> insert </span>(s : Bitset d) (n : Fin d) : Bitset d :=</span>
+class="sourceCode lean"><code class="sourceCode lean"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span><span class="fu"> insert </span>(s : Bitset d) (n : Fin d) : Bitset d :=</span>
 <span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>  <span class="kw">let</span> (eq := _) (idx, bit) := coords n</span>
 <span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>  <span class="kw">let</span> words := s.words.modify idx (·.setBit bit)</span>
 <span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>  { words, wf := <span class="kw">by</span> <span class="kw">grind</span> [s.wf] }</span>
@@ -1290,12 +1290,9 @@ class="sourceCode lean"><code class="sourceCode lean"><span id="cb21-1"><a href=
 <span id="cb21-9"><a href="#cb21-9" aria-hidden="true" tabindex="-1"></a>  <span class="cf">return</span> (s&#39;, Δ)</span>
 <span id="cb21-10"><a href="#cb21-10" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb21-11"><a href="#cb21-11" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span><span class="fu"> unionImp </span>(s t : Bitset d) : Bitset d × Bool :=</span>
-<span id="cb21-12"><a href="#cb21-12" aria-hidden="true" tabindex="-1"></a>  <span class="kw">let</span> (eq := _) (words&#39;, Δ) := unionImpWords s.words t.words</span>
-<span id="cb21-13"><a href="#cb21-13" aria-hidden="true" tabindex="-1"></a>  <span class="kw">let</span> s&#39; := {</span>
-<span id="cb21-14"><a href="#cb21-14" aria-hidden="true" tabindex="-1"></a>    words := words&#39;,</span>
-<span id="cb21-15"><a href="#cb21-15" aria-hidden="true" tabindex="-1"></a>    wf := <span class="kw">by</span> <span class="kw">grind</span> [unionImpWords_spec, s.wf, t.wf]</span>
-<span id="cb21-16"><a href="#cb21-16" aria-hidden="true" tabindex="-1"></a>  }</span>
-<span id="cb21-17"><a href="#cb21-17" aria-hidden="true" tabindex="-1"></a>  (s&#39;, Δ)</span></code></pre></div>
+<span id="cb21-12"><a href="#cb21-12" aria-hidden="true" tabindex="-1"></a>  <span class="kw">let</span> (eq := _) (sw&#39;, Δ) := unionImpWords s.words t.words</span>
+<span id="cb21-13"><a href="#cb21-13" aria-hidden="true" tabindex="-1"></a>  <span class="kw">let</span> s&#39; := { words := sw&#39;, wf := <span class="kw">by</span> <span class="kw">grind</span> [unionImpWords_spec, s.wf, t.wf] }</span>
+<span id="cb21-14"><a href="#cb21-14" aria-hidden="true" tabindex="-1"></a>  (s&#39;, Δ)</span></code></pre></div>
 <p>This code reads more like the Rust implementation. However, the inner
 loop needs to be factored into a separate <code>unionImpWords</code>
 helper function. The reason is that unlike <code>empty</code> and
@@ -1324,8 +1321,8 @@ tactic for verifying imperative code:</p>
 class="sourceCode lean"><code class="sourceCode lean"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="kw">open</span> Std.WP <span class="kw">in</span></span>
 <span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a><span class="kw">set_option</span> experimental.vcgen <span class="cn">true</span> <span class="kw">in</span></span>
 <span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a><span class="kw">theorem</span><span class="fu"> unionImpWords_spec </span>{n} (s t : Vector UInt64 n) :</span>
-<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>    <span class="kw">let</span> (words&#39;, Δ) := unionImpWords s t</span>
-<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>    (∀ j : Fin n, words&#39;[j] = s[j] ||| t[j])</span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>    <span class="kw">let</span> (s&#39;, Δ) := unionImpWords s t</span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>    (∀ j : Fin n, s&#39;[j] = s[j] ||| t[j])</span>
 <span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>    ∧ Δ = !t.isEqv s UInt64.wordSubset := <span class="kw">by</span></span>
 <span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a>  <span class="kw">generalize</span> h : unionImpWords s t = r</span>
 <span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a>  <span class="kw">apply</span> Id.of_run_eq_wp h</span>

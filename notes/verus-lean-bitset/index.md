@@ -216,7 +216,7 @@ impl Bitset {
 
 ```lean
 abbrev Bitset.WF {d : Nat}
-  (words : Vector UInt64 (Bitset.numWords d)) : Prop :=
+    (words : Vector UInt64 (Bitset.numWords d)) :=
   ∀ (idx : Fin (Bitset.numWords d)) (bit : Fin 64),
   d ≤ 64 * idx + bit →
   words[idx].testBit (.ofNat bit) = false
@@ -437,7 +437,7 @@ impl Bitset {
 ```
 
 ```lean
-protected def insert (s : Bitset d) (n : Fin d) : Bitset d :=
+def insert (s : Bitset d) (n : Fin d) : Bitset d :=
   let (eq := _) (idx, bit) := coords n
   let words := s.words.modify idx (·.setBit bit)
   { words, wf := by grind [s.wf] }
@@ -620,11 +620,8 @@ def unionImpWords {n} (s t : Vector UInt64 n) : Vector UInt64 n × Bool := Id.ru
   return (s', Δ)
 
 def unionImp (s t : Bitset d) : Bitset d × Bool :=
-  let (eq := _) (words', Δ) := unionImpWords s.words t.words
-  let s' := {
-    words := words',
-    wf := by grind [unionImpWords_spec, s.wf, t.wf]
-  }
+  let (eq := _) (sw', Δ) := unionImpWords s.words t.words
+  let s' := { words := sw', wf := by grind [unionImpWords_spec, s.wf, t.wf] }
   (s', Δ)
 ```
 
@@ -638,8 +635,8 @@ The proof of correctness for `unionImpWords` involves using Lean's [`vcgen`] tac
 open Std.WP in
 set_option experimental.vcgen true in
 theorem unionImpWords_spec {n} (s t : Vector UInt64 n) :
-    let (words', Δ) := unionImpWords s t
-    (∀ j : Fin n, words'[j] = s[j] ||| t[j])
+    let (s', Δ) := unionImpWords s t
+    (∀ j : Fin n, s'[j] = s[j] ||| t[j])
     ∧ Δ = !t.isEqv s UInt64.wordSubset := by
   generalize h : unionImpWords s t = r
   apply Id.of_run_eq_wp h
