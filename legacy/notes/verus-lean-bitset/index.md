@@ -1,7 +1,7 @@
 ---
 title: Proof-Oriented Programming in Verus vs. Lean
 description: An in-depth case study on how to implement a verified bitset using Verus and Lean.
-date: November 30, 2026
+date: December 2, 2026
 author: Will Crichton
 ---
 
@@ -275,7 +275,7 @@ def contains (s : Bitset d) (n : Fin d) : Bool :=
 The Rust code here is largely idiomatic with two Verus additions. First, we would like to use functions such as `coords` and `num_words` within both specifications (such as `wf`) and implementations (such as `contains`). In Verus, these are different languages, so `auto_spec` allows `coords` to be used in both places. (This only works under certain conditions, and I can't find good documentation for `auto_spec`, so hard to offer more details.)
 Second, in Rust, `contains` has a `requires` clause indicating the preconditions that the bitset is well-formed (recall the previous section) and that `n` is within the domain.
 
-The Lean code is simpler but with its own idiosyncracies. The word index produced by `coords` is of type `Fin (numWords d)`, which requires us to prove that `n / 64 < numWords d`. Thankfully the [`grind`][grind] tactic can easily dispatch this proof. Note that the `@[grind]` annotation on `coords` makes the definition of `coords` transparent to the `grind` tactic, similar to the concept of an `broadcast` spec in Verus.
+The Lean code is simpler but with its own idiosyncrasies. The word index produced by `coords` is of type `Fin (numWords d)`, which requires us to prove that `n / 64 < numWords d`. Thankfully the [`grind`][grind] tactic can easily dispatch this proof. Note that the `@[grind]` annotation on `coords` makes the definition of `coords` transparent to the `grind` tactic, similar to the concept of an `broadcast` proof in Verus.
 
 The two preconditions are already captured by the `wf` field on `Bitset` and the type of `n` as `Fin d`. Another notable detail is that in Lean, because `s.words` is indexed by a `Fin` (i.e., a proof that the index is in-bounds), indexing does not incur a bounds-check. In Rust, while Verus does ensure that the bounds-check never panics, Verus does not change the underlying Rust semantics. To actually eliminate the runtime bounds-check, you have to write (provably safe) `unsafe` code like this:
 
@@ -630,9 +630,9 @@ def unionImp (s t : Bitset d) : Bitset d × Bool :=
 
 This code reads more like the Rust implementation. However, the inner loop needs to be factored into a separate `unionImpWords` helper function. The reason is that unlike `empty` and `insert`, here the proof of well-formedness (`wf := by ...`) requires nontrivial reasoning. The proof is therefore dramatically simpler if we can write a lemma about `unionImpWords` and use that inside the proof of well-formedness as well as in the proof of functional correctness of `union`. This pattern is often used in Lean libraries by having an inner "raw" data structure which lacks an invariant (e.g., [`Std.DHashMap.Raw`]), and then an outer "nice" data structure which bundles the raw data with an invariant (e.g., [`Std.DHashMap`]).
 
-I originally implemented `unionImpWords` with a subtle performance issue. If the for-loop iterates over both vectors like `sw in s, tw in t`, then both `s` and the for-loop's iterator hold a reference to the same input data, which causes a copy rather than in-place update when `s.set` is called.
+I originally implemented `unionImpWords` with a subtle performance issue. If the for-loop iterates over both vectors like `sw in s, tw in t`, then both `s'` and the for-loop's iterator hold a reference to the same input data, which causes a copy rather than in-place update when `s'.set` is called.
 
-The proof of correctness for `unionImp` involves using Lean's [`vcgen`] tactic for verifying imperative code:
+The proof of correctness for `unionImpWords` involves using Lean's [`vcgen`] tactic for verifying imperative code:
 
 ```lean
 open Std.WP in
@@ -656,7 +656,7 @@ theorem unionImpWords_spec {n} (s t : Vector UInt64 n) :
 
 This proof is tough to explain without a lot more context --- I recommend reading Lean's [guide to `vcgen`][vcgen-guide]. Focus on the theorem statement which describes the high-level behavior of `unionImpWords`. First, the resulting words contain the bitwise-<abbr>OR</abbr> of the input words. Second, the `Δ` boolean reflects whether the second set of words is not a subset of the first set (duplicating the implementation of `isSubset`, which could be factored into a helper).
 
-The `unionImpWords_spec` theorem is used in the `unionImp` well-formedness proof, and it also supports the corresponding `toFinset_unionImp_words` and `toFinset_unionImp_Δ` theorems which are otherwise the same, so I do not reproduce them here.
+The `unionImpWords_spec` theorem is used in the `unionImp` well-formedness proof, and it also supports the corresponding `toFinset_unionImp_words` and `toFinset_unionImp_Δ` theorems which are very similar to those for `unionFunc`, so I do not reproduce them here.
 
 ### Functional union, inductive
 

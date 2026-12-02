@@ -7,7 +7,7 @@
   <meta name="twitter:card" content="summary" />
   <meta name="twitter:creator" content="@tonofcrates" />  
   <meta name="author" content="Will Crichton" />
-  <meta name="dcterms.date" content="2026-11-30" />
+  <meta name="dcterms.date" content="2026-12-02" />
   <meta name="description" content="An in-depth case study on how to implement a verified bitset using Verus and Lean." />
   <meta property="og:description" content="An in-depth case study on how to implement a verified bitset using Verus and Lean." />
   <meta property="og:title" content="Proof-Oriented Programming in Verus vs. Lean" />
@@ -474,7 +474,7 @@ figure, body > div {
 <header id="title-block-header">
 <h1 class="title">Proof-Oriented Programming in Verus vs. Lean</h1>
 <span class="author">Will Crichton</span>
-<span class="date">November 30, 2026</span>
+<span class="date">December 2, 2026</span>
 </header>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Inconsolata:wght@200..900&display=swap');
@@ -820,7 +820,7 @@ certain conditions, and I can’t find good documentation for
 <code>contains</code> has a <code>requires</code> clause indicating the
 preconditions that the bitset is well-formed (recall the previous
 section) and that <code>n</code> is within the domain.</p>
-<p>The Lean code is simpler but with its own idiosyncracies. The word
+<p>The Lean code is simpler but with its own idiosyncrasies. The word
 index produced by <code>coords</code> is of type
 <code>Fin (numWords d)</code>, which requires us to prove that
 <code>n / 64 &lt; numWords d</code>. Thankfully the <a
@@ -828,7 +828,7 @@ href="https://lean-lang.org/doc/reference/latest/The--grind--tactic/#grind-tacti
 tactic can easily dispatch this proof. Note that the
 <code>@[grind]</code> annotation on <code>coords</code> makes the
 definition of <code>coords</code> transparent to the <code>grind</code>
-tactic, similar to the concept of an <code>broadcast</code> spec in
+tactic, similar to the concept of an <code>broadcast</code> proof in
 Verus.</p>
 <p>The two preconditions are already captured by the <code>wf</code>
 field on <code>Bitset</code> and the type of <code>n</code> as
@@ -1312,12 +1312,12 @@ an invariant (e.g., <a
 href="https://leanprover-community.github.io/mathlib4_docs/Std/Data/DHashMap/Basic.html#Std.DHashMap"><code>Std.DHashMap</code></a>).</p>
 <p>I originally implemented <code>unionImpWords</code> with a subtle
 performance issue. If the for-loop iterates over both vectors like
-<code>sw in s, tw in t</code>, then both <code>s</code> and the
+<code>sw in s, tw in t</code>, then both <code>s'</code> and the
 for-loop’s iterator hold a reference to the same input data, which
-causes a copy rather than in-place update when <code>s.set</code> is
+causes a copy rather than in-place update when <code>s'.set</code> is
 called.</p>
-<p>The proof of correctness for <code>unionImp</code> involves using
-Lean’s <a
+<p>The proof of correctness for <code>unionImpWords</code> involves
+using Lean’s <a
 href="https://lean-lang.org/doc/reference/latest/The--vcgen--tactic/"><code>vcgen</code></a>
 tactic for verifying imperative code:</p>
 <div class="sourceCode" id="cb22"><pre
@@ -1350,8 +1350,8 @@ of <code>isSubset</code>, which could be factored into a helper).</p>
 <p>The <code>unionImpWords_spec</code> theorem is used in the
 <code>unionImp</code> well-formedness proof, and it also supports the
 corresponding <code>toFinset_unionImp_words</code> and
-<code>toFinset_unionImp_Δ</code> theorems which are otherwise the same,
-so I do not reproduce them here.</p>
+<code>toFinset_unionImp_Δ</code> theorems which are very similar to
+those for <code>unionFunc</code>, so I do not reproduce them here.</p>
 <h3 id="functional-union-inductive">Functional union, inductive</h3>
 <p>An intermediate approach is to write in a functional-inductive style.
 This loses some of the conciseness of the functional-library style, but
