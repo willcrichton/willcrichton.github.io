@@ -193,7 +193,7 @@ A seasoned Rust programmer might observe that [`div_ceil`] is exactly the functi
 
 The last difference is how we encode data structure invariants. Bitsets have two key invariants:
 
-1. The array should have the right number of words.
+1. The array should have enough words to hold the entire domain.
 2. The unused "padding" bits at the end of the last word should be zero. (This will be needed to prove our `is_subset` method correct.)
 
 ::: {.sbs}
